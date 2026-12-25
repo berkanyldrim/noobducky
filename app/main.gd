@@ -24,6 +24,9 @@ var turn_ends := 0
 var leaving_until := 0 ## a second tap on Back before this gives up the match
 var _rest := Transform3D() ## the camera when nothing shakes it
 var _you := Label3D.new() ## a sign over the player's duck
+var _slow := 0 ## how many effects are off, because the phone could not keep up
+var _frames := 0
+var _took := 0.0
 var _still := false ## the phone asks for less motion
 
 @onready var pond: Pond = $Pond
@@ -71,8 +74,7 @@ func _ready() -> void:
 	Online.snapshot.connect(_on_snapshot)
 	Online.room_closed.connect(_on_room_closed)
 	get_tree().quit_on_go_back = false
-	# shortcut: only resolution is capped, add a low-effects setting if real phones stutter
-	get_viewport().scaling_3d_scale = minf(1, 1080.0 / DisplayServer.window_get_size().x)
+	get_viewport().scaling_3d_scale = minf(1, 900.0 / DisplayServer.window_get_size().x)
 	get_viewport().size_changed.connect(fit)
 	top.resized.connect(fit)
 	low.resized.connect(fit)
@@ -539,7 +541,31 @@ func send(seq: int, to: int) -> void:
 
 # ---- camera ----
 
+## Turns effects off one by one while the picture stays under 40 frames a second.
+func keep_up(dt: float) -> void:
+	if _slow == 3 or dt > .15: # a scene being loaded says nothing
+		return
+	_frames += 1
+	_took += dt
+	if _frames < 120:
+		return
+	if _took / _frames > 1 / 40.0:
+		_slow += 1
+		match _slow:
+			1:
+				$Pond/Mirror.use(false)
+			2:
+				$Air.environment.glow_enabled = false
+				$Shafts.hide()
+				$Motes.hide()
+			3:
+				get_viewport().scaling_3d_scale *= .7
+	_frames = 0
+	_took = 0
+
+
 func _process(dt: float) -> void:
+	keep_up(dt)
 	_you.position = ducks[0].position + Vector3.UP * 1.5
 	show_clock()
 	shake = maxf(0, shake - dt * .3)

@@ -2,7 +2,7 @@
 
 [sub_resource type="StandardMaterial3D" id="glow"]
 shading_mode = 0
-albedo_color = Color(1, 0.76, 0.369, 1)
+albedo_color = Color(2.6, 1.7, 0.7, 1)
 
 [sub_resource type="SphereMesh" id="paper"]
 material = SubResource("glow")
@@ -23,7 +23,7 @@ radial_segments = 8
 
 [sub_resource type="StandardMaterial3D" id="spark"]
 shading_mode = 0
-albedo_color = Color(1, 0.95, 0.627, 1)
+albedo_color = Color(2.4, 2.2, 1.2, 1)
 
 [sub_resource type="SphereMesh" id="fly"]
 material = SubResource("spark")
@@ -42,6 +42,7 @@ point_count = 4
 position = Vector3(-3.35, 0.55, -2.9)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern1"]
+layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 
@@ -53,6 +54,7 @@ mesh = SubResource("post")
 position = Vector3(3.35, 0.55, -2.9)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern2"]
+layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 
@@ -64,6 +66,7 @@ mesh = SubResource("post")
 position = Vector3(-3.45, 0.5, 1.2)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern3"]
+layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 
@@ -75,6 +78,7 @@ mesh = SubResource("post")
 position = Vector3(3.45, 0.5, 1.2)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern4"]
+layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 
@@ -86,6 +90,7 @@ mesh = SubResource("post")
 position = Vector3(-1.7, 0.6, -3.7)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern5"]
+layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 
@@ -97,6 +102,7 @@ mesh = SubResource("post")
 position = Vector3(1.7, 0.6, -3.7)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern6"]
+layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 

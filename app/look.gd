@@ -20,8 +20,8 @@ const THEMES := {
 		},
 		"sky": "79c3e6", "fog": "a9d6a4", "low": Vector3(.13, .41, .06), "high": Vector3(.165, .47, .07),
 		"near": Vector3(.36, .82, .82), "deep": Vector3(.07, .58, .76), "vein": Vector3(.70, .92, .95), "dark": Vector3(.03, .5, .72),
-		"leaves": ["8fdc4e", "5cc24a", "b4e85c"], "stones": ["ffffff"], "flowers": ["ffffff", "ffd84a", "ff8fa8"], "grass": ["9be15a", "8fdc4e"],
-		"wall": "fff0c9", "roof": "ff5a45", "reed": "58a83c", "sun": Color(1, .95, .84), "light": .33, "ambient": .15, "lily": Color.WHITE,
+		"leaves": ["8fdc4e", "5cc24a", "b4e85c"], "stones": ["cfc8b8", "bdbab2", "d8cdb4"], "flowers": ["ffffff", "ffd84a", "ff8fa8"], "grass": ["9be15a", "8fdc4e"],
+		"wall": "fff0c9", "roof": "ff5a45", "reed": "58a83c", "sun": Color(1, .95, .84), "light": .33, "ambient": .15, "beams": ["fff0b8", .15], "lily": Color.WHITE,
 	},
 	"night": {
 		"fonts": [["Fredoka600", 600], ["Fredoka700", 700]], "trim": 0,
@@ -36,7 +36,7 @@ const THEMES := {
 		"sky": "1d1a52", "fog": "2b2a70", "low": Vector3(.03, .10, .13), "high": Vector3(.04, .14, .17),
 		"near": Vector3(.36, .52, .74), "deep": Vector3(.20, .27, .50), "vein": Vector3(.66, .72, .95), "dark": Vector3(.13, .16, .36),
 		"leaves": ["2f5f86", "274b7a", "3b7390"], "stones": ["8f92c8"], "flowers": ["ffc6f0", "c7b6ff", "ffffff"], "grass": ["2f7a78", "2f5f86"],
-		"wall": "d9a87a", "roof": "b8456b", "reed": "286536", "sun": Color(.62, .68, 1), "light": .3, "ambient": .1, "lily": Color(.34, .62, .78),
+		"wall": "d9a87a", "roof": "b8456b", "reed": "286536", "sun": Color(.62, .68, 1), "light": .3, "ambient": .1, "beams": ["8fa8ff", .13], "lily": Color(.34, .62, .78),
 		"extra": "res://models/lanterns.tscn",
 	},
 	"lotus": {
@@ -52,8 +52,8 @@ const THEMES := {
 		},
 		"sky": "f3c3d4", "fog": "eec6d3", "low": Vector3(.36, .62, .33), "high": Vector3(.45, .70, .40),
 		"near": Vector3(.60, .86, .79), "deep": Vector3(.27, .68, .65), "vein": Vector3(.84, .95, .91), "dark": Vector3(.20, .62, .62),
-		"leaves": ["ffa9c6", "ff8fb4", "ffc6d8"], "stones": ["fff3f3"], "flowers": ["ffffff", "ff9cbf", "fff1a8"], "grass": ["a8dca0", "bfe8b4"],
-		"wall": "fffaf2", "roof": "c94f7c", "reed": "58a83c", "sun": Color(1, .93, .90), "light": .32, "ambient": .15, "lily": Color(.95, 1, 1),
+		"leaves": ["ff8db5", "f76f9f", "ffb0ca"], "stones": ["e2cdd2", "d5c4cc", "e8d8d2"], "flowers": ["ffffff", "ff9cbf", "fff1a8"], "grass": ["a8dca0", "bfe8b4"],
+		"wall": "fffaf2", "roof": "c94f7c", "reed": "58a83c", "sun": Color(1, .93, .90), "light": .32, "ambient": .15, "beams": ["ffd9b8", .12], "lily": Color(.95, 1, 1),
 	},
 }
 
@@ -136,12 +136,18 @@ static func dress(world: Node3D) -> void:
 	var water: ShaderMaterial = world.get_node("Pond/Water").material_override
 	for c in ["near", "deep", "vein", "dark"]:
 		water.set_shader_parameter(c + "_color", t[c])
+	water.set_shader_parameter("sky_color", Color(t.sky))
 	world.get_node("Pond").tint(t.lily)
+	var shafts: ShaderMaterial = world.get_node("Shafts").mesh.surface_get_material(0)
+	shafts.set_shader_parameter("color", Color(t.beams[0]))
+	shafts.set_shader_parameter("strength", t.beams[1])
 	var garden := world.get_node("Garden")
 	for c in ["leaves", "stones", "flowers", "grass"]:
 		var many: MultiMesh = garden.get_node(c).multimesh
 		for i in many.instance_count:
 			many.set_instance_color(i, Color(t[c][i % t[c].size()]))
+		if c in ["leaves", "grass"]: # light shines through them in their own colour
+			many.mesh.surface_get_material(0).backlight = Color(t[c][0]).darkened(.75)
 	for m: MeshInstance3D in garden.find_children("*", "MeshInstance3D", true, false):
 		var paint_: Material = m.mesh.surface_get_material(0)
 		if paint_ is ShaderMaterial:

@@ -54,6 +54,23 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 - Tema renkleri tek seferde değişir (`Look.paint`): her değişiklik ayrı bildirilirse bütün ekranlar yeniden çizilir ve telefon donar.
 - Fener Gecesi'nin fenerleri ışık kaynağı değildir, yalnızca parlak görünür. Ek ışıklar telefona pahalıdır.
 
+### Görüntü
+
+Uygulama Compatibility (OpenGL) ile çizer. [Godot'nun listesine](https://github.com/godotengine/godot-docs/blob/4.7/tutorials/rendering/renderers.rst) göre hacimsel sis ve ekran yansıması burada yoktur; ışık geçirgenliğinin yalnızca sade bir hali vardır. Karşılıkları:
+
+| Başlık | Nasıl yapıldı |
+|---|---|
+| Texture | 256 piksellik dokular `app/tools/bake.gd` içinde üretilir: taş, ahşap, çatı, tüy, çim |
+| Shadow | Tek güneş gölgesi; çalı ve otların dibi köşe renkleriyle koyulaşır |
+| Normal map | Taş, ahşap, çatı, tüy, nilüfer yaprağı ve su dalgası |
+| Subsurface scattering | Yerine `backlight` ve kenar ışığı: yaprak, tüy, taç yaprağı |
+| Planar reflection | Suyun altından bakan ikinci kamera (`app/mirror.gd`), iki karede bir çizilir. Yalnızca 2. katmandakiler yansır |
+| Water caustics | Birbiri üstünde kayan iki ışık ağı (`water.gdshader`) |
+| Volumetric fog | Yerine saydam ışık huzmeleri (`shafts.gdshader`) ve uzaklık sisi |
+| Emissive bloom | `Environment` parlaması; 1'den parlak renkler parlar: hamle halkaları, fenerler |
+
+120 karenin ortalaması saniyede 40 karenin altında kalırsa `main.gd` sırayla yansımayı, parlamayla huzmeleri ve çözünürlüğü azaltır.
+
 ## İfadeler ve sohbet
 
 - Maçta 8 ördek yüzünden biri gönderilir, ördeğin üstünde belirir. Liste iki yerdedir: `internal/match/talk.go` ve `app/talk.gd`; resimler `app/emotes/`. Bota da gönderilir, bot bazen karşılık verir.

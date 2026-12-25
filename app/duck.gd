@@ -37,6 +37,8 @@ func wear(loadout: Dictionary) -> void:
 	for slot in ["hat", "neck"]:
 		if on[slot] != "none":
 			model.find_child("socket_" + slot).add_child(load(scene_path(slot, on[slot])).instantiate())
+	for m: VisualInstance3D in find_children("*", "VisualInstance3D", true, false):
+		m.layers = 3 # the water reflects it, see mirror.gd
 	_stars = load("res://models/stars.scn").instantiate()
 	_stars.position.y = .75
 	add_child(_stars)
@@ -54,6 +56,7 @@ func _paint(model: Node, colors: Dictionary) -> void:
 			if mat and colors.has(mat.resource_name):
 				mat = mat.duplicate()
 				mat.albedo_color = colors[mat.resource_name]
+				mat.backlight = colors[mat.resource_name].darkened(.8)
 				m.set_surface_override_material(i, mat)
 
 
