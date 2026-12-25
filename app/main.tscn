@@ -1,20 +1,21 @@
 [gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="main"]
-[ext_resource type="Script" path="res://pond.gd" id="pond"]
+[ext_resource type="Script" path="res://board.gd" id="board"]
+[ext_resource type="PackedScene" path="res://models/frame.scn" id="frame"]
 [ext_resource type="PackedScene" path="res://face.tscn" id="face"]
 [ext_resource type="PackedScene" path="res://menu.tscn" id="menu"]
 [ext_resource type="PackedScene" path="res://versus.tscn" id="versus"]
-[ext_resource type="Shader" path="res://shaders/water.gdshader" id="water"]
 [ext_resource type="Texture2D" path="res://icons/back.svg" id="back"]
 [ext_resource type="Texture2D" path="res://icons/smile.svg" id="smile"]
 [ext_resource type="Texture2D" path="res://icons/chat.svg" id="chat"]
 [ext_resource type="PackedScene" path="res://talk.tscn" id="talk"]
 [ext_resource type="PackedScene" path="res://models/garden.scn" id="garden"]
-[ext_resource type="Script" path="res://mirror.gd" id="mirror"]
-[ext_resource type="Texture2D" path="res://models/caustics.res" id="caustics"]
-[ext_resource type="Texture2D" path="res://models/waves_n.res" id="waves"]
 [ext_resource type="ArrayMesh" path="res://models/shafts.res" id="shafts"]
+[ext_resource type="Script" path="res://king.gd" id="king"]
+[ext_resource type="PackedScene" path="res://models/king.scn" id="king_model"]
+[ext_resource type="Script" path="res://stage.gd" id="stage"]
+[ext_resource type="PackedScene" path="res://models/stage.scn" id="stage_model"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_look"]
 sky_top_color = Color(1, 1, 1, 1)
@@ -43,14 +44,6 @@ glow_intensity = 0.55
 glow_bloom = 0.02
 glow_blend_mode = 1
 glow_hdr_threshold = 0.92
-
-[sub_resource type="ShaderMaterial" id="water_look"]
-shader = ExtResource("water")
-shader_parameter/caustics = ExtResource("caustics")
-shader_parameter/waves = ExtResource("waves")
-
-[sub_resource type="PlaneMesh" id="surface"]
-size = Vector2(7.94, 7.94)
 
 [sub_resource type="ButtonGroup" id="levels"]
 
@@ -113,26 +106,25 @@ fov = 42.0
 far = 60.0
 
 [node name="Garden" parent="." instance=ExtResource("garden")]
+position = Vector3(0, -0.45, 0)
 
 [node name="Extra" type="Node3D" parent="."]
+position = Vector3(0, -0.45, 0)
 
-[node name="Pond" type="Node3D" parent="."]
-script = ExtResource("pond")
+[node name="Board" type="Node3D" parent="."]
+script = ExtResource("board")
 
-[node name="Water" type="MeshInstance3D" parent="Pond"]
-material_override = SubResource("water_look")
-cast_shadow = 0
-mesh = SubResource("surface")
+[node name="Frame" parent="Board" instance=ExtResource("frame")]
 
-[node name="Mirror" type="SubViewport" parent="Pond"]
-script = ExtResource("mirror")
-render_target_update_mode = 0
-transparent_bg = true
+[node name="King" type="Node3D" parent="."]
+script = ExtResource("king")
 
-[node name="Eye" type="Camera3D" parent="Pond/Mirror"]
-cull_mask = 2
-far = 60.0
-current = true
+[node name="Model" parent="King" instance=ExtResource("king_model")]
+
+[node name="Stage" type="Node3D" parent="."]
+script = ExtResource("stage")
+
+[node name="Model" parent="Stage" instance=ExtResource("stage_model")]
 
 [node name="Shafts" type="MeshInstance3D" parent="."]
 cast_shadow = 0
@@ -165,6 +157,13 @@ anchor_bottom = 1.0
 mouse_filter = 2
 texture = SubResource("vignette")
 expand_mode = 1
+
+[node name="Veil" type="ColorRect" parent="Vignette"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
 
 [node name="Panels" type="CanvasLayer" parent="."]
 
@@ -291,7 +290,7 @@ theme_override_constants/separation = 14
 [node name="Swim" type="Label" parent="Panels/Low/Key/Row"]
 theme_override_colors/font_color = Color(1.0, 1.0, 1.0, 1)
 theme_override_font_sizes/font_size = 15
-text = "○ Yüz: 1 kare"
+text = "○ Yürü: 1 kare"
 
 [node name="Fly" type="Label" parent="Panels/Low/Key/Row"]
 theme_override_colors/font_color = Color(1.0, 0.824, 0.122, 1)
@@ -301,7 +300,7 @@ text = "○ Uç: düz 3 kare"
 [node name="Hit" type="Label" parent="Panels/Low/Key/Row"]
 theme_override_colors/font_color = Color(1.0, 0.42, 0.38, 1)
 theme_override_font_sizes/font_size = 15
-text = "○ CUP!"
+text = "○ GÜM!"
 
 [node name="Card" type="PanelContainer" parent="Panels/Low"]
 theme_type_variation = &"Card"
@@ -387,7 +386,7 @@ toggle_mode = true
 button_group = SubResource("levels")
 text = "Zor"
 
-[node name="Cup" type="Label" parent="Panels"]
+[node name="Hit" type="Label" parent="Panels"]
 unique_name_in_owner = true
 theme_type_variation = &"Heavy"
 modulate = Color(1, 1, 1, 0)
@@ -406,7 +405,7 @@ theme_override_constants/shadow_offset_x = 0
 theme_override_constants/shadow_offset_y = 8
 theme_override_constants/shadow_outline_size = 14
 theme_override_font_sizes/font_size = 96
-text = "CUP!"
+text = "GÜM!"
 
 [node name="Talk" parent="Panels" instance=ExtResource("talk")]
 unique_name_in_owner = true

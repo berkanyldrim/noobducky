@@ -1,6 +1,6 @@
 # Noob Ducky
 
-1'e 1, sıra tabanlı 3D ördek oyunu. Tasarım ve kararlar: [docs/DESIGN.md](docs/DESIGN.md)
+1'e 1, sıra tabanlı 3D tavuk oyunu. Tasarım ve kararlar: [docs/DESIGN.md](docs/DESIGN.md)
 
 ## Sunucuyu çalıştırma
 

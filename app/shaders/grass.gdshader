@@ -16,7 +16,7 @@ void fragment() {
 	float patches = (texture(grain, p * 0.035).r - 0.76) / 0.24;
 	float blades = (texture(grain, p * vec2(0.9, 0.35)).r - 0.76) / 0.24;
 	ALBEDO = mix(low_color, high_color, smoothstep(0.25, 0.75, patches * 0.6 + blades * 0.4)) * (0.72 + 0.45 * blades);
-	// Damp and shaded next to the water.
-	ALBEDO *= mix(0.62, 1.0, smoothstep(3.7, 4.7, max(abs(p.x), abs(p.y))));
+	// Shaded next to the board.
+	ALBEDO *= mix(0.55, 1.0, smoothstep(3.4, 4.1, max(abs(p.x), abs(p.y))));
 	ROUGHNESS = 1.0;
 }

@@ -34,7 +34,7 @@ type Store struct {
 
 type Player struct {
 	ID       string
-	Username string // the duck's name
+	Username string // the chicken's name
 	Name     string // the profile's
 	Loadout  cosmetics.Loadout
 	Owned    []cosmetics.Ref // beyond the starter items

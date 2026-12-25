@@ -7,7 +7,7 @@ signal play_bot
 signal look_changed(loadout: Dictionary)
 signal preview(loadout: Dictionary) ## of the VS screen
 
-const SLOTS := {"duck": "Ördek", "color": "Renk", "hat": "Şapka", "neck": "Boyun", "splash": "CUP!"} ## what the duck wears
+const SLOTS := {"chicken": "Tavuk", "color": "Renk", "hat": "Şapka", "neck": "Boyun", "splash": "GÜM!"} ## what the chicken wears
 const PROBLEMS := {
 	"offline": "Sunucuya ulaşılamadı. Bota karşı internetsiz oynayabilirsin.",
 	"not_open": "Online oyun henüz açılmadı. Şimdilik bota karşı oynayabilirsin.",
@@ -22,15 +22,15 @@ const PROBLEMS := {
 	"bad_code": "Kod yanlış ya da süresi dolmuş.",
 	"bad_login": "E-posta ya da şifre yanlış.",
 	"bad_password": "Şifre en az 8 karakter olmalı.",
-	"bad_username": "Ördeğinin adı 3-16 harf, rakam ya da _ olmalı.",
-	"username_taken": "Bu ördek adı alınmış, başka bir ad dene.",
+	"bad_username": "Tavuğunun adı 3-16 harf, rakam ya da _ olmalı.",
+	"username_taken": "Bu tavuk adı alınmış, başka bir ad dene.",
 	"bad_name": "Profil ismini yaz (en fazla 16 karakter).",
 	"no_room": "Bu kodla açık bir oda yok.",
 	"room_full": "Bu oda dolu.",
 	"no_chat": "Bu maçta sohbet kapalı.",
 	"bad_text": "Mesajın gönderilemedi, kısaltıp tekrar dene.",
 	"stale": "Artık yapılamıyor, maç ilerledi.",
-	"wrong_name": "Ördeğinin adı bu değil.",
+	"wrong_name": "Tavuğunun adı bu değil.",
 	"in_match": "Önce süren maçını bitir.",
 	"poor": "Paran bu eşyaya yetmiyor.",
 	"server_full": "Sunucu şu an dolu, birazdan tekrar dene.",
@@ -39,12 +39,12 @@ const PROBLEMS := {
 ## What the account sheet asks for at each step, and what it does then.
 const STEPS := {
 	"signup": {"title": "Kayıt ol", "hint": "Online oynamak için bir hesap aç.", "fields": ["Email"], "go": "Kod gönder", "left": ["Hesabım var", "login"]},
-	"register": {"title": "Kaydı tamamla", "hint": "%s adresine gelen kodu yaz. Rakiplerin ördeğinin adını görür.", "fields": ["MailCode", "Username", "ProfileName", "Password"], "go": "Hesabı aç"},
-	"names": {"title": "Kaydı tamamla", "hint": "Rakiplerin ördeğinin adını görür.", "fields": ["Username", "ProfileName"], "go": "Hesabı aç"},
+	"register": {"title": "Kaydı tamamla", "hint": "%s adresine gelen kodu yaz. Rakiplerin tavuğunun adını görür.", "fields": ["MailCode", "Username", "ProfileName", "Password"], "go": "Hesabı aç"},
+	"names": {"title": "Kaydı tamamla", "hint": "Rakiplerin tavuğunun adını görür.", "fields": ["Username", "ProfileName"], "go": "Hesabı aç"},
 	"login": {"title": "Giriş yap", "hint": "", "fields": ["Email", "Password"], "go": "Giriş yap", "left": ["Kayıt ol", "signup"], "right": ["Şifremi unuttum", "forgot"]},
 	"forgot": {"title": "Şifremi unuttum", "hint": "Hesabının e-postasını yaz, yeni şifre için kod gönderelim.", "fields": ["Email"], "go": "Kod gönder", "left": ["Giriş yap", "login"]},
 	"reset": {"title": "Yeni şifre", "hint": "%s adresinde bir hesap varsa kod gönderdik. Kodu ve yeni şifreni yaz.", "fields": ["MailCode", "Password"], "go": "Şifreyi değiştir"},
-	"delete": {"title": "Hesabı sil", "hint": "Hesabın, puanların ve eşyaların kalıcı olarak silinir, geri alınamaz. Onaylamak için ördeğinin adını yaz: %s", "fields": ["Username"], "go": "Hesabı kalıcı olarak sil"},
+	"delete": {"title": "Hesabı sil", "hint": "Hesabın, puanların ve eşyaların kalıcı olarak silinir, geri alınamaz. Onaylamak için tavuğunun adını yaz: %s", "fields": ["Username"], "go": "Hesabı kalıcı olarak sil"},
 }
 const RESEND_MS := 60_000 ## the server sends no second code before
 
@@ -280,7 +280,7 @@ func _draw_card() -> void:
 	var home: Node = %Home.get_child(0)
 	var face: Face = home.find_child("Face")
 	if face:
-		face.draw_duck(p.loadout)
+		face.draw_chicken(p.loadout)
 	var called: Label = home.find_child("Name")
 	if not called.has_meta("fixed"):
 		called.text = p.username if p.username else p.name
@@ -309,13 +309,13 @@ func open_profile() -> void:
 	var p := Online.profile
 	%NameEdit.text = p.name
 	_draw_rank(%BigRank, %BigBar)
-	%Duck.text = "Ördeğinin adı: " + p.username
-	%Duck.visible = p.username != ""
+	%Chicken.text = "Tavuğunun adı: " + p.username
+	%Chicken.visible = p.username != ""
 	%Account.text = "Çıkış yap" if Online.token else "Giriş yap ya da kayıt ol"
 	%Blocks.visible = Online.token != ""
 	%Delete.visible = Online.token != ""
 	%Stats.text = "%d maç · %d galibiyet" % [p.played, p.won]
-	_wearing = Duck.catalog()["default"].merged(p.loadout, true)
+	_wearing = Chicken.catalog()["default"].merged(p.loadout, true)
 	%Dress.button_pressed = true
 	_draw_wardrobe()
 
@@ -333,14 +333,14 @@ func _draw_wardrobe() -> void:
 		_draw_clothes()
 		return
 	var one := ButtonGroup.new()
-	for item in Duck.catalog().items:
+	for item in Chicken.catalog().items:
 		if item.slot == ("theme" if %Themes.button_pressed else "versus"):
 			_add_tile(item, one)
 
 
 func _draw_clothes() -> void:
 	for slot in SLOTS:
-		var mine: Array = Duck.catalog().items.filter(func(i: Dictionary) -> bool: return i.slot == slot and _owns(i))
+		var mine: Array = Chicken.catalog().items.filter(func(i: Dictionary) -> bool: return i.slot == slot and _owns(i))
 		if mine.size() < 2:
 			continue # nothing to choose
 		var title := Label.new()
@@ -378,7 +378,7 @@ func _picture(tile: Button, item: Dictionary) -> Label:
 		tile.get_node("Box/Picture").color = Color.TRANSPARENT
 		var face: Face = tile.get_node("Box/Picture/Face")
 		face.show()
-		face.draw_duck(Online.profile.loadout.merged({item.slot: item.id}, true))
+		face.draw_chicken(Online.profile.loadout.merged({item.slot: item.id}, true))
 	return called
 
 
@@ -418,7 +418,7 @@ func _save_profile() -> void:
 	if called.is_empty():
 		say("Bir isim yaz.")
 		return
-	if called != Online.profile.name or _wearing != Duck.catalog()["default"].merged(Online.profile.loadout, true):
+	if called != Online.profile.name or _wearing != Chicken.catalog()["default"].merged(Online.profile.loadout, true):
 		Online.edit(called, _wearing.duplicate())
 	show_sheet(%Home)
 
@@ -431,7 +431,7 @@ func open_shop(first := {}) -> void:
 	for c in %Shelf.get_children():
 		%Shelf.remove_child(c)
 		c.queue_free()
-	var items: Array = Duck.catalog().items.filter(func(i: Dictionary) -> bool: return i.has("price"))
+	var items: Array = Chicken.catalog().items.filter(func(i: Dictionary) -> bool: return i.has("price"))
 	if not first:
 		var news := items.filter(func(i: Dictionary) -> bool: return not _owns(i))
 		first = news[0] if news else items[0]
@@ -480,9 +480,9 @@ func _draw_offer() -> void:
 		tile.get_node("Box/Price/Icon").visible = not mine
 		tile.get_node("Box/Price/Icon").texture = load("res://icons/%s.svg" % item.currency)
 		tile.get_node("Box/Price/Amount").text = "Senin" if mine else str(int(item.price))
-	var earn: Dictionary = Duck.catalog().earn
+	var earn: Dictionary = Chicken.catalog().earn
 	var how := "Online maçı kazanan %d, kaybeden %d Ekmek kırıntısı alır. Günde en çok %d." % [earn.win, earn.loss, earn.day]
-	var worn: bool = Duck.catalog()["default"].merged(p.loadout, true)[_offer.slot] == _offer.id
+	var worn: bool = Chicken.catalog()["default"].merged(p.loadout, true)[_offer.slot] == _offer.id
 	var short := int(_offer.price - p[_offer.currency])
 	%ShopNote.text = "%s: maç başlarken VS ekranında senin yarında görünür." % _offer.name.tr if _offer.slot == "versus" else how
 	%Buy.disabled = false
@@ -587,7 +587,7 @@ func _erase() -> void:
 		return
 	%Username.text = ""
 	show_sheet(%Home)
-	look_changed.emit(Duck.catalog()["default"])
+	look_changed.emit(Chicken.catalog()["default"])
 	say("Hesabın silindi.")
 
 
@@ -639,7 +639,7 @@ func _sign_in(how: String, body: Dictionary) -> void:
 	if not %AccountSheet.visible: # walked away meanwhile
 		return
 	show_sheet(%Home)
-	look_changed.emit(Duck.catalog()["default"].merged(Online.profile.loadout, true))
+	look_changed.emit(Chicken.catalog()["default"].merged(Online.profile.loadout, true))
 	if _then:
 		_then.call()
 
@@ -710,6 +710,6 @@ func _add_row(p: Dictionary) -> void:
 	row.get_node("Row/Name").text = p.username
 	row.get_node("Row/Points").text = "%s · %d" % [Online.league_name(p.rank), p.rank.points]
 	if %Rows.get_child_count() <= 10: # every picture is a scene of its own, too heavy for a hundred
-		row.get_node("Row/Face").draw_duck(p.loadout)
+		row.get_node("Row/Face").draw_chicken(p.loadout)
 	else:
 		row.get_node("Row/Face").hide()

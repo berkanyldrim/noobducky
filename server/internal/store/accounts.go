@@ -47,7 +47,7 @@ const (
 
 // NewPlayer is what a player chooses when signing up.
 type NewPlayer struct {
-	Username string // the duck's name, one of a kind
+	Username string // the chicken's name, one of a kind
 	Name     string // of the profile
 }
 

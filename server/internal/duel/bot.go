@@ -21,7 +21,7 @@ var levels = map[Level]struct {
 
 func (l Level) Valid() bool { _, ok := levels[l]; return ok }
 
-// Choose picks a move for the duck whose turn it is. The round must be on.
+// Choose picks a move for the chicken whose turn it is. The round must be on.
 func Choose(s State, l Level, rng *rand.Rand) int {
 	moves, lv := s.Moves(s.Turn), levels[l]
 	if rival := s.Pos[1-s.Turn]; slices.Contains(moves, rival) {
@@ -46,7 +46,7 @@ func Choose(s State, l Level, rng *rand.Rand) int {
 }
 
 // value scores a position for seat me: alpha-beta over the legal moves, then
-// the difference in free leaves.
+// the difference in free tiles.
 func value(s State, me, depth, lo, hi int) int {
 	if s.Reason != "" {
 		if s.Winner == me {
@@ -55,7 +55,16 @@ func value(s State, me, depth, lo, hi int) int {
 		return -1000 - depth
 	}
 	if depth == 0 {
-		return len(s.Moves(me)) - len(s.Moves(1-me))
+		v := len(s.Moves(me)) - len(s.Moves(1-me))
+		if s.King.Target != 0 { // a chicken on the target has moved already and waits for the king
+			switch s.King.Target {
+			case s.Pos[me]:
+				v -= 500
+			case s.Pos[1-me]:
+				v += 500
+			}
+		}
+		return v
 	}
 	for _, to := range s.Moves(s.Turn) {
 		next := s

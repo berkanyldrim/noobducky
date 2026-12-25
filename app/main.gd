@@ -1,11 +1,11 @@
 extends Node3D
-## The pond, and the match on it: against the bot on this phone, or online,
+## The board, and the match on it: against the bot on this phone, or online,
 ## where the server decides and this only shows what it says.
 
 const WINS := 2
-const BOT := {"color": "white", "hat": "straw", "neck": "scarf_red"} # as on the server
+const BOT := {"color": "brown", "hat": "straw", "neck": "scarf_red"} # as on the server
 const MAX_WIDTH := 480.0
-const MENU_CELL := 20 ## where the player's duck stands behind the menu
+const MENU_CELL := 20 ## where the player's chicken stands behind the menu
 
 var mode := "" ## "" in the menu, "bot", or a mode of the server
 var level := "medium"
@@ -15,7 +15,7 @@ var score: Array[int] = [0, 0]
 var first := 0
 var busy := false ## a move is playing out
 var game := 0 ## goes up with every round, so a wait from an older one can tell
-var ducks: Array[Duck] = []
+var chickens: Array[Chicken] = []
 var shake := 0.0
 var latest := {} ## the server's newest state of an online match
 var shown_round := 0
@@ -23,13 +23,17 @@ var sent_seq := 0 ## the state our last move answered; anything up to it is old 
 var turn_ends := 0
 var leaving_until := 0 ## a second tap on Back before this gives up the match
 var _rest := Transform3D() ## the camera when nothing shakes it
-var _you := Label3D.new() ## a sign over the player's duck
+var _you := Label3D.new() ## a sign over the player's chicken
 var _slow := 0 ## how many effects are off, because the phone could not keep up
 var _frames := 0
 var _took := 0.0
 var _still := false ## the phone asks for less motion
+var _alike := false ## the two chickens have one colour
+var _party := 0 ## the round whose end is celebrated
 
-@onready var pond: Pond = $Pond
+@onready var board: Board = $Board
+@onready var king: King = $King
+@onready var stage: Stage = $Stage
 @onready var camera: Camera3D = $Camera
 @onready var top: Control = %Top
 @onready var low: Control = %Low
@@ -42,8 +46,8 @@ func _ready() -> void:
 	randomize()
 	_still = DisplayServer.accessibility_should_reduce_animation() == 1
 	for i in 2:
-		ducks.append(Duck.new())
-		add_child(ducks[i])
+		chickens.append(Chicken.new())
+		add_child(chickens[i])
 	_you.text = "Sen"
 	_you.font_size = 64
 	_you.outline_size = 24
@@ -56,7 +60,7 @@ func _ready() -> void:
 		b.pressed.connect(start_match.bind(b.name.to_lower()))
 	%Next.pressed.connect(_on_next)
 	%Back.pressed.connect(_on_back)
-	talk.ducks = ducks
+	talk.chickens = chickens
 	talk.use(%EmoteButton, %ChatButton)
 	talk.emote.connect(_on_emote)
 	talk.text.connect(func(line: String) -> void:
@@ -81,13 +85,15 @@ func _ready() -> void:
 	show_menu()
 
 
-## The player's own look: the duck's clothes and the theme of everything else.
+## The player's own look: the chicken's clothes and the theme of everything else.
 func wear(loadout: Dictionary) -> void:
-	ducks[0].wear(loadout)
+	chickens[0].wear(loadout)
 	if Look.of(loadout) != Look.current:
 		Look.paint(Look.of(loadout))
 		Look.dress(self)
 		_you.font = top.get_theme_default_font()
+		king.use_font(_you.font)
+		stage.use_font(_you.font)
 		menu.build_home()
 
 
@@ -96,12 +102,13 @@ func show_menu() -> void:
 	clear_round()
 	Online.unwatch()
 	duel = Duel.new()
-	pond.reset(duel)
-	pond.mark(0, 0, [])
+	board.reset(duel)
+	board.mark(0, 0, [])
+	king.follow(duel)
 	wear(Online.profile.loadout)
-	ducks[0].stand(Pond.at(MENU_CELL))
-	ducks[0].facing = 0
-	ducks[1].hide()
+	chickens[0].stand(Board.at(MENU_CELL))
+	chickens[0].facing = 0
+	chickens[1].hide()
 	_you.hide()
 	versus.hide()
 	$Panels.hide()
@@ -113,15 +120,14 @@ func enter_match(kind: String, called: Array[String], looks: Array) -> void:
 	mode = kind
 	names = called
 	for i in 2:
-		ducks[i].wear(looks[i])
-		ducks[i].show()
-		[%MyFace, %RivalFace][i].draw_duck(looks[i])
-	# Two ducks of one colour are hard to tell apart.
-	var default: Dictionary = Duck.catalog()["default"]
-	_you.visible = looks[0].get("color", default.color) == looks[1].get("color", default.color)
+		chickens[i].wear(looks[i])
+		chickens[i].show()
+		[%MyFace, %RivalFace][i].draw_chicken(looks[i])
+	# Two chickens of one colour are hard to tell apart.
+	var default: Dictionary = Chicken.catalog()["default"]
+	_alike = looks[0].get("color", default.color) == looks[1].get("color", default.color)
 	%Me.get_node("Row/Box/Name").text = names[0]
 	%Rival.get_node("Row/Box/Name").text = names[1]
-	%Picker.visible = kind == "bot"
 	menu.close()
 	talk.begin(kind == "bot")
 	$Panels.show()
@@ -134,6 +140,7 @@ func clear_round() -> void:
 	busy = false
 	shake = 0
 	Engine.time_scale = 1
+	set_stage(false)
 
 
 func start_match(with: String) -> void:
@@ -157,6 +164,7 @@ func start_round() -> void:
 		score = [0, 0]
 	var next := Duel.new(first)
 	first = 1 - first
+	next.crown()
 	place(next)
 	next_turn()
 
@@ -164,9 +172,10 @@ func start_round() -> void:
 func place(there: Duel) -> void:
 	clear_round()
 	duel = there
-	pond.reset(duel)
+	board.reset(duel)
+	king.follow(duel)
 	for i in 2:
-		ducks[i].stand(Pond.at(duel.pos[i]))
+		chickens[i].stand(Board.at(duel.pos[i]))
 	face_off()
 
 
@@ -276,13 +285,13 @@ func take_talk() -> void:
 	talk.take(lines, latest.chat, latest.get("quiet", false), latest.phase == "finished")
 
 
-## Moves the pond towards the server's newest state: plays the last move when
+## Moves the board towards the server's newest state: plays the last move when
 ## that is all that is missing, and otherwise jumps there.
 func follow() -> void:
 	var s := latest
 	if s.seq <= sent_seq:
 		return
-	var there := Duel.from_server(s.sunk, [int(in_seats(s.pos)[0]), int(in_seats(s.pos)[1])] as Array[int], seat(s.turn))
+	var there := Duel.from_server(s.blocked, [int(in_seats(s.pos)[0]), int(in_seats(s.pos)[1])] as Array[int], seat(s.turn), s.get("boss", {}))
 	var last: Variant = s.get("last")
 	if s.round != shown_round:
 		shown_round = s.round
@@ -290,8 +299,12 @@ func follow() -> void:
 	elif last and not duel.reason and duel.turn == seat(last.seat) and duel.pos[duel.turn] == int(last.from) and duel.moves(duel.turn).has(int(last.to)):
 		play(int(last.to))
 		return
-	elif s.round and (duel.pos != there.pos or duel.sunk != there.sunk):
+	elif s.round and (duel.pos != there.pos or duel.blocked != there.blocked or duel.king != there.king):
 		place(there)
+	elif duel.target != there.target: # the king has chosen
+		duel.target = there.target
+		duel.king_wait = there.king_wait
+		king.aim(duel)
 	score.assign(in_seats(s.score))
 	if s.get("result") and not duel.reason:
 		duel.reason = s.result.reason
@@ -308,12 +321,12 @@ func _on_room_closed() -> void:
 		menu.say("Maç kapandı.")
 
 
-## Each duck looks at its rival, but turned enough for its face to be seen.
+## Each chicken looks at its rival, but turned enough for its face to be seen.
 func face_off() -> void:
 	for i in 2:
-		var d := (Pond.at(duel.pos[1 - i]) - Pond.at(duel.pos[i])).normalized()
-		ducks[i].facing = atan2(d.x * .7, d.z * .5 + .9)
-		ducks[i].calm(duel.moves(i).size() < 3)
+		var d := (Board.at(duel.pos[1 - i]) - Board.at(duel.pos[i])).normalized()
+		chickens[i].facing = atan2(d.x * .7, d.z * .5 + .9)
+		chickens[i].calm(duel.moves(i).size() < 3)
 
 
 func next_turn() -> void:
@@ -341,37 +354,41 @@ func play(to: int) -> void:
 	var id := game
 	var me := duel.turn
 	var from := duel.pos[me]
+	var throne := duel.king
 	if busy or not duel.play(to):
 		return
 	busy = true
 	show_state()
-	var duck := ducks[me]
-	var a := Pond.at(from)
-	var b := Pond.at(to)
+	var chicken := chickens[me]
+	var a := Board.at(from)
+	var b := Board.at(to)
 	var fly := Duel.is_fly(from, to)
 	var time := .85 if fly else .42
-	duck.facing = atan2(b.x - a.x, b.z - a.z)
-	duck.act("fly" if fly else "hop")
-	duck.travel(b, .12, time, 1.55 if fly else .45)
+	chicken.facing = atan2(b.x - a.x, b.z - a.z)
+	chicken.act("fly" if fly else "hop")
+	chicken.travel(b, .12, time, 1.55 if fly else .45)
 	if not await wait(.12, id):
 		return
-	pond.push(from, -1.6)
+	board.push(from, -1.6)
 	if not await wait(.18, id):
 		return
-	pond.sink(from)
-	pond.ripple(a, .9)
-	pond.spray(a)
+	board.lay(from)
+	board.shock(a, .5)
 	if not await wait(time - .18, id):
 		return
-	duck.act("land")
-	pond.push(to, -2.6 if fly else -1.5)
-	pond.ripple(b, 1.0 if fly else .6)
+	chicken.act("land")
+	board.push(to, -2.6 if fly else -1.5)
+	board.shock(b, 1.0 if fly else .6)
 	if fly:
-		pond.spray(b)
-	if duel.reason == "cup":
-		if not await knock_off(ducks[1 - me], b, b - a, id):
+		board.dust(b)
+	if duel.reason == "hit":
+		if not await knock_off(chickens[1 - me], b, b - a, id):
 			return
 	elif not await wait(.3, id):
+		return
+	if duel.king == throne:
+		king.aim(duel)
+	elif not await king_jumps(throne, id):
 		return
 	busy = false
 	if duel.reason:
@@ -380,22 +397,40 @@ func play(to: int) -> void:
 		pose_end()
 	else:
 		face_off()
+		if mode == "bot": # online the server aims
+			duel.aim()
+			king.aim(duel)
 	next_turn()
 	if online():
 		follow()
 
 
-## CUP!: the rival tumbles over the nearest free side into the water.
-func knock_off(duck: Duck, from: Vector3, push: Vector3, id: int) -> bool:
-	# Off to one side, so the winner does not hide it when they stood at the edge.
-	var side: Vector3
-	if absf(push.x) > absf(push.z):
-		side = Vector3(signf(push.x) * 2.95, 0, from.z + (.9 if from.z < 2 else -.9))
-	else:
-		side = Vector3(from.x + (.9 if from.x < 0 else -.9), 0, signf(push.z) * 3.3)
-	duck.act("fall")
-	duck.travel(side, 0, .95, 2)
-	pop_cup()
+## The king breaks its tile, and throws off whoever stands where it lands.
+func king_jumps(from: int, id: int) -> bool:
+	var a := Board.at(from)
+	var b := Board.at(duel.king)
+	king.aim(duel) # takes the old marks away
+	king.jump(b)
+	board.push(from, -2)
+	board.drop(from)
+	board.shock(a, .9)
+	if not await wait(King.JUMP, id):
+		return false
+	board.push(duel.king, -3)
+	board.shock(b, 1.2)
+	board.dust(b)
+	if duel.reason == "boss":
+		return await knock_off(chickens[1 - duel.winner], b, b - a, id)
+	return await wait(.25, id)
+
+
+## The loser tumbles off the board, head first into the lawn.
+func knock_off(chicken: Chicken, from: Vector3, push: Vector3, id: int) -> bool:
+	# In front of the board or behind it: the sides are out of the picture.
+	var side := Vector3(clampf(from.x + signf(push.x) * .7, -2.6, 2.6), Board.GROUND, 3.95 if from.z > -1 else -3.95)
+	chicken.act("fall")
+	chicken.travel(side, 0, .95, 2)
+	pop_hit()
 	Input.vibrate_handheld(60)
 	if not _still:
 		shake = .14
@@ -406,25 +441,21 @@ func knock_off(duck: Duck, from: Vector3, push: Vector3, id: int) -> bool:
 		Engine.time_scale = 1
 	if not await wait(.85, id):
 		return false
-	duck.soak()
-	pond.burst(duck.new_splash(), side)
+	chicken.soak()
+	board.burst(chicken.new_splash(), side)
 	if not _still:
 		shake = .12
-	for strength in [1.0, .9, .7]:
-		pond.ripple(side, strength)
-		if not await wait(.2, id):
-			return false
-	return true
+	return await wait(.6, id)
 
 
-func pop_cup() -> void:
-	var cup: Label = %Cup
-	cup.pivot_offset = cup.size / 2
-	cup.modulate.a = 1
-	cup.scale = Vector2.ONE * (1.0 if _still else .2)
+func pop_hit() -> void:
+	var hit: Label = %Hit
+	hit.pivot_offset = hit.size / 2
+	hit.modulate.a = 1
+	hit.scale = Vector2.ONE * (1.0 if _still else .2)
 	var t := create_tween()
-	t.tween_property(cup, "scale", Vector2.ONE, .4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(cup, "modulate:a", 0, .3).set_delay(.7)
+	t.tween_property(hit, "scale", Vector2.ONE, .4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(hit, "modulate:a", 0, .3).set_delay(.7)
 
 
 ## False if another round started meanwhile, and the caller must stop.
@@ -434,10 +465,49 @@ func wait(time: float, id: int) -> bool:
 
 
 func pose_end() -> void:
-	ducks[duel.winner].facing = 0
-	ducks[duel.winner].act("win")
-	if duel.reason != "cup":
-		ducks[1 - duel.winner].act("sad")
+	chickens[duel.winner].facing = 0
+	chickens[duel.winner].act("win")
+	if not duel.reason in ["hit", "boss"]:
+		chickens[1 - duel.winner].act("sad")
+
+
+## A won match ends on the stage, a moment after its last move.
+func celebrate() -> void:
+	if _party == game:
+		return
+	_party = game
+	var id := game
+	if not await wait(1.7, id):
+		return
+	var veil: ColorRect = $Vignette/Veil
+	veil.color = $Air.environment.background_color
+	veil.modulate.a = 0
+	veil.show()
+	var t := create_tween()
+	t.tween_property(veil, "modulate:a", 1, .22)
+	t.tween_callback(func() -> void:
+		if id == game:
+			set_stage(true)
+			stage.open(chickens, duel.winner, names, _still)
+			fit()
+			show_state())
+	t.tween_property(veil, "modulate:a", 0, .4)
+	t.tween_callback(veil.hide)
+
+
+## Shows the stage in place of the board, or the board again.
+func set_stage(on: bool) -> void:
+	for n: Node3D in [board, $Garden, $Extra]:
+		n.visible = not on
+	$Shafts.visible = not on and _slow < 1
+	_you.visible = _alike and not on
+	low.get_node("Key").visible = not on
+	%Picker.visible = mode == "bot" and not on
+	if on:
+		king.hide()
+	elif stage.visible:
+		stage.close()
+		fit()
 
 
 # ---- panels ----
@@ -445,22 +515,26 @@ func pose_end() -> void:
 func show_state() -> void:
 	var over := duel.reason != "" and not busy
 	var mine := duel.moves(0) if my_turn() else PackedInt32Array()
-	pond.mark(duel.pos[0], duel.pos[1], mine)
+	board.mark(duel.pos[0], duel.pos[1], mine)
 	%Score.text = "%d – %d" % score
 	%Title.text = "Raunt %d" % maxi(1, shown_round if online() else score[0] + score[1] + int(not over))
 	for i in 2:
 		var panel: PanelContainer = [%Me, %Rival][i]
 		Look.light_up(panel, not duel.reason and duel.turn == i)
 		panel.get_node("Row/Box/Moves").text = "%d hamle" % duel.moves(i).size()
+	if over and score.max() == WINS:
+		celebrate()
+		if stage.visible:
+			%Title.text = "Kazandın!" if duel.winner == 0 else "Kaybettin"
 	show_clock()
 	%Next.visible = over and (mode == "bot" or latest.phase == "finished")
 	%Next.text = "Menüye dön" if mode == "friend" else "Tekrar oyna" if online() else "Yeni maç" if score.max() == WINS else "Sonraki raunt"
 	if over:
 		%Message.text = ending()
 	elif my_turn():
-		%Message.text = "Rakibe dokun: CUP!" if mine.has(duel.pos[1]) else "Sıra sende: bir halkaya dokun"
+		%Message.text = "Rakibe dokun: GÜM!" if mine.has(duel.pos[1]) else "Mor halkadan uzak dur, kral oraya atlayacak" if duel.target else "Sıra sende: bir halkaya dokun"
 	elif duel.reason:
-		%Message.text = "CUP!" if duel.reason == "cup" else ""
+		%Message.text = "GÜM!" if duel.reason == "hit" else "Kral geliyor!" if duel.reason == "boss" else ""
 	elif duel.turn == 1:
 		%Message.text = "%s düşünüyor…" % names[1]
 
@@ -469,10 +543,12 @@ func ending() -> String:
 	var won := duel.winner == 0
 	var why: String
 	match duel.reason:
-		"cup":
-			why = "Rakibini suya düşürdün." if won else "Rakibin üstüne kondu."
+		"hit":
+			why = "Rakibini tahtadan düşürdün." if won else "Rakibin üstüne kondu."
 		"stuck":
-			why = "Rakibinin gidecek yaprağı kalmadı." if won else "Gidecek yaprağın kalmadı."
+			why = "Rakibinin gidecek karesi kalmadı." if won else "Gidecek karen kalmadı."
+		"boss":
+			why = "Kral rakibinin üstüne atladı." if won else "Kral senin üstüne atladı."
 		"forfeit":
 			why = "Rakibin maçı bıraktı." if won else "Üç kez süren doldu."
 	var text := "%s %s %s" % [why, "Maçı" if score.max() == WINS else "Raundu", "kazandın!" if won else "kaybettin."]
@@ -518,7 +594,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var pick := -1
 	var near := maxf(26, cell_px * .6)
 	for to in duel.moves(0):
-		var d := camera.unproject_position(Pond.at(to) + Vector3.UP * (.35 if to == duel.pos[1] else .1)).distance_to(event.position)
+		var d := camera.unproject_position(Board.at(to) + Vector3.UP * (.35 if to == duel.pos[1] else .1)).distance_to(event.position)
 		if d < near:
 			near = d
 			pick = to
@@ -543,7 +619,7 @@ func send(seq: int, to: int) -> void:
 
 ## Turns effects off one by one while the picture stays under 40 frames a second.
 func keep_up(dt: float) -> void:
-	if _slow == 3 or dt > .15: # a scene being loaded says nothing
+	if _slow == 2 or dt > .15: # a scene being loaded says nothing
 		return
 	_frames += 1
 	_took += dt
@@ -553,12 +629,10 @@ func keep_up(dt: float) -> void:
 		_slow += 1
 		match _slow:
 			1:
-				$Pond/Mirror.use(false)
-			2:
 				$Air.environment.glow_enabled = false
 				$Shafts.hide()
 				$Motes.hide()
-			3:
+			2:
 				get_viewport().scaling_3d_scale *= .7
 	_frames = 0
 	_took = 0
@@ -566,7 +640,7 @@ func keep_up(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	keep_up(dt)
-	_you.position = ducks[0].position + Vector3.UP * 1.5
+	_you.position = chickens[0].position + Vector3.UP * 1.5
 	show_clock()
 	shake = maxf(0, shake - dt * .3)
 	camera.transform = _rest.translated(Vector3(randf_range(-shake, shake), randf_range(-shake, shake), 0))
@@ -589,10 +663,15 @@ func fit() -> void:
 		panel.offset_right = half
 	talk.fit(half, low.offset_bottom, low.position.y - view.y)
 
-	if not mode: # the player's duck above the menu
+	if not mode: # the player's chicken above the menu
 		camera.fov = 42
-		var look := Pond.at(MENU_CELL) + Vector3(0, .3, 0)
+		var look := Board.at(MENU_CELL) + Vector3(0, .3, 0)
 		_rest = Transform3D(Basis.looking_at(Vector3(0, -1.7, -5.2)), look + Vector3(0, 1.7, 5.2) * maxf(1, 480 / view.y))
+		return
+	if stage.visible: # both stands, with the arch behind them
+		camera.fov = 42
+		var away := Vector3(0, .16, 1) * maxf(7, 2.05 / tan(deg_to_rad(21)) / view.aspect())
+		_rest = Transform3D(Basis.looking_at(-away), Vector3(.12, 1.1, 0) + away)
 		return
 	var upper := top.position.y + top.size.y
 	var lower := view.y - 190 + low.offset_bottom
@@ -604,7 +683,7 @@ func fit() -> void:
 		_rest = Transform3D(Basis.looking_at(-at), at)
 		camera.transform = _rest
 		var box := Rect2(camera.unproject_position(Vector3(-3.15, 0, 2.6)), Vector2.ZERO)
-		for p in [Vector3(3.15, 0, 2.6), Vector3(-3, 0, 3.3), Vector3(3, .9, -3)]:
+		for p in [Vector3(3.15, 0, 2.6), Vector3(-3.45, .1, 3.45), Vector3(3.45, .1, 3.45), Vector3(3, .9, -3)]:
 			box = box.expand(camera.unproject_position(p))
 		if box.size.x < view.x - 8 and box.size.y < lower - upper:
 			# Slide the picture so the board sits midway between the panels.

@@ -1,50 +1,64 @@
 # Noob Ducky: tasarım
 
-Sıra tabanlı, 1'e 1, 3D ördek düellosu. Hedef: Android ve iOS.
+Sıra tabanlı, 1'e 1, 3D tavuk düellosu. Hedef: Android ve iOS.
 Oynanabilir web denemesi: `prototype/index.html` (görünüm ve his için referans).
 
-## Oyun kuralı: "Yüz ya da Uç"
+## Oyun kuralı: "Yürü ya da Uç"
 
-- 6x6 gölet, köşelerde yaprak yok (32 yaprak).
-- Sırası gelen ördek ya **yüzer** (8 yönde 1 kare) ya da **uçar** (düz çizgide tam 3 kare, aradakilerin üstünden geçer).
-- Kalktığı yaprak batar, oraya bir daha basılamaz.
-- Rakibin üstüne konan raundu kazanır: **CUP!** Hamlesi kalmayan kaybeder.
+- 6x6 tahta, köşelerde kare yok (32 kare). 25 Aralık 2026'da göletin yerine tahta, ördeğin yerine tavuk geldi; kural aynı kaldı.
+- Sırası gelen tavuk ya **yürür** (8 yönde 1 kare) ya da **uçar** (düz çizgide tam 3 kare, aradakilerin üstünden geçer).
+- Kalktığı kareye yumurta bırakır, oraya bir daha basılamaz.
+- Rakibin üstüne konan raundu kazanır: **GÜM!** Hamlesi kalmayan kaybeder.
 - 2 raunt alan maçı kazanır. İlk başlayan rastgele seçilir, sonra her rauntta değişir.
-- Ördekler merkeze göre simetrik başlar ve ilk hamlede birbirine ulaşamaz.
+- Tavuklar merkeze göre simetrik başlar ve ilk hamlede birbirine ulaşamaz.
 - Hamle süresi 10 saniye. Süre dolarsa sunucu oynar; üst üste 3. kez dolarsa maç hükmen kaybedilir. Bağlantısı kopan oyuncu için de aynı kural geçerli.
 
-Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar ortalama 25 hamle sürdü, üçte biri CUP! ile bitti. Satrançtaki L hamlesinde ise çarpma hakkı hep tek oyuncuda kalıyordu.
+Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar ortalama 25 hamle sürdü, üçte biri çarpmayla bitti. Satrançtaki L hamlesinde ise çarpma hakkı hep tek oyuncuda kalıyordu.
 
-## Değişebilen ördek ve kozmetikler
+### Boss: Kurbağa Kral
+
+İki oyuncu oynarken tahtada bir de kral vardır ve ikisinin de işini zorlaştırır. Bot, arkadaş ve online maçlarda çıkar; **dereceli maçta yoktur**.
+
+- Rauntta iki oyuncunun da hemen ulaşamayacağı bir karede başlar ve onlar gibi hareket eder.
+- Atlayacağı kareyi önceden gösterir: mor halka ve üstünde kaç hamle kaldığı. İki oyuncu birer hamle yaptıktan sonra atlar, ardından yeni hedefini seçer.
+- Atladığı karede duran oyuncu raundu kaybeder. Kralın üstüne konulamaz. Onun kalktığı kare kırılıp düşer, tahta daha çabuk küçülür.
+- Hedefini rastgele seçer, ama elinden geldiğince oyunculardan birinin gidebileceği bir kareyi. Oyuncuların durduğu kareyi seçmez.
+- Orta botların 600 rauntunda ilk başlayan %50 kazandı, rauntlar ortalama 16 hamle sürdü, sekizde birini kral bitirdi (`TestKingIsFair`).
+
+### Kazanma sahnesi
+
+Maç bitince tahta kapanır, kutlama alanı açılır: kazanan yüksek kürsüde, üstünde taç, arkasında ışık ve konfeti; kaybeden alçak kürsüdedir (`app/stage.gd`). Telefon az hareket istiyorsa konfeti yağmaz.
+
+## Değişebilen tavuk ve kozmetikler
 
 Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 
-Ördek tek parça model değildir, yuvalardan oluşur:
+Tavuk tek parça model değildir, yuvalardan oluşur:
 
 | Yuva | Ne değişir |
 |---|---|
-| `duck` | Ördeğin kendisi (başka bir ördek modeli) |
+| `chicken` | Tavuğun kendisi (başka bir tavuk modeli) |
 | `color` | Gövde ve kanat rengi |
 | `hat` | Şapka |
 | `neck` | Boyun aksesuarı |
-| `splash` | CUP! efekti |
-| `theme` | Oyunun teması: ekranlar, yazı tipi, gölet ve bahçe renkleri. Yalnızca seçen görür |
+| `splash` | GÜM! efekti |
+| `theme` | Oyunun teması: ekranlar, yazı tipi, tahta ve bahçe renkleri. Yalnızca seçen görür |
 | `versus` | VS ekranındaki arka plan. Herkes kendi yarısını seçer, rakip de görür |
 
 - Liste `config/cosmetics.json` içindedir. Yeni eşya veya yeni yuva (örneğin uçuş izi) oraya eklenir, sunucu kodu değişmez.
 - Sunucu seçimi listeden doğrular ve iki oyuncunun görünümünü maç bilgisiyle gönderir.
-- **Her ördek modelinin uyması gereken şartlar:**
-  - Bağlantı noktaları: `socket_hat`, `socket_neck`.
+- **Her tavuk modelinin uyması gereken şartlar:**
+  - Bağlantı noktaları: `socket_hat`, `socket_neck`. İbik `comb` adlı parçadır, şapka takılınca gizlenir.
   - Malzeme adları: `body`, `wing` (renk bunlara uygulanır).
-  - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`. `wet` sudaki halidir: ördek baş aşağı, ayakları yukarıda; `fall` bu duruşta biter.
+  - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`. `wet` tahtadan düştükten sonraki halidir: tavuk baş aşağı, ayakları yukarıda; `fall` bu duruşta biter.
   - Bu şartları `app/tests/check.gd` denetler.
 - Uygulamada her eşya bir sahnedir: `app/cosmetics/<yuva>/<id>.scn`. Renk yalnızca listedeki iki değerdir.
 - **VS arka planı** bir gölgelendiricidir: `app/cosmetics/versus/<id>.gdshader`. Listedeki `ink`, üstündeki yazının rengidir. 2'si herkesindir (Güneş Işınları, Su Halkaları), 4'ü satılıktır. Bota karşı maçtan önce de 3 saniye görünür; mağazada ve profilde dokununca tam ekran açılır.
-- Şapkalar bir kez yapılır, bu şartlara uyan her ördeğe takılır. Büyük kafalı bir ördek için ölçek, bağlantı noktasında ayarlanır.
+- Şapkalar bir kez yapılır, bu şartlara uyan her tavuğa takılır. Büyük kafalı bir tavuk için ölçek, bağlantı noktasında ayarlanır.
 
 ## Temalar
 
-Üç tema herkesindir, oyuncu profilinden değiştirir: **Güneşli Gölet**, **Fener Gecesi**, **Nilüfer Bahçesi**. Ördekler temayla değişmez.
+Üç tema herkesindir, oyuncu profilinden değiştirir: **Güneşli Bahçe**, **Fener Gecesi**, **Nilüfer Bahçesi**. Tavuklar temayla değişmez.
 
 - Renkler, kutu biçimleri ve yazı tipleri `app/look.gd` içindedir. Ekranlar renk yazmaz, temadan alır.
 - Her temanın ana menüsü ayrı bir sahnedir: `app/cosmetics/theme/<id>.tscn`.
@@ -62,18 +76,17 @@ Uygulama Compatibility (OpenGL) ile çizer. [Godot'nun listesine](https://github
 |---|---|
 | Texture | 256 piksellik dokular `app/tools/bake.gd` içinde üretilir: taş, ahşap, çatı, tüy, çim |
 | Shadow | Tek güneş gölgesi; çalı ve otların dibi köşe renkleriyle koyulaşır |
-| Normal map | Taş, ahşap, çatı, tüy, nilüfer yaprağı ve su dalgası |
-| Subsurface scattering | Yerine `backlight` ve kenar ışığı: yaprak, tüy, taç yaprağı |
-| Planar reflection | Suyun altından bakan ikinci kamera (`app/mirror.gd`), iki karede bir çizilir. Yalnızca 2. katmandakiler yansır |
-| Water caustics | Birbiri üstünde kayan iki ışık ağı (`water.gdshader`) |
+| Normal map | Taş, ahşap, çatı, tüy |
+| Subsurface scattering | Yerine `backlight` ve kenar ışığı: yaprak, tüy, kumaş |
+| Planar reflection, water caustics | Su kalkınca ikisi de kaldırıldı |
 | Volumetric fog | Yerine saydam ışık huzmeleri (`shafts.gdshader`) ve uzaklık sisi |
-| Emissive bloom | `Environment` parlaması; 1'den parlak renkler parlar: hamle halkaları, fenerler |
+| Emissive bloom | `Environment` parlaması; 1'den parlak renkler parlar: hamle halkaları, kralın hedefi, fenerler |
 
-120 karenin ortalaması saniyede 40 karenin altında kalırsa `main.gd` sırayla yansımayı, parlamayla huzmeleri ve çözünürlüğü azaltır.
+120 karenin ortalaması saniyede 40 karenin altında kalırsa `main.gd` sırayla parlamayla huzmeleri ve çözünürlüğü azaltır.
 
 ## İfadeler ve sohbet
 
-- Maçta 8 ördek yüzünden biri gönderilir, ördeğin üstünde belirir. Liste iki yerdedir: `internal/match/talk.go` ve `app/talk.gd`; resimler `app/emotes/`. Bota da gönderilir, bot bazen karşılık verir.
+- Maçta 8 tavuk yüzünden biri gönderilir, tavuğun üstünde belirir. Liste iki yerdedir: `internal/match/talk.go` ve `app/talk.gd`; resimler `app/emotes/`. Bota da gönderilir, bot bazen karşılık verir.
 - Yazılı sohbet yalnızca iki insan arasındadır. En çok 80 karakter; oyuncu başına arka arkaya 4, sonra 1,5 saniyede bir ileti.
 - **Yazışma yalnızca maç odasının belleğindedir**, veritabanına ve kayıtlara yazılmaz. Maç bitince iki ekrandan da silinir. Sunucu onu, son anda yazılan da şikâyet edilebilsin diye oda kapanana kadar (1 dakika) tutar.
 - Küfür, link ve telefon numarası yıldızlanır (`internal/words`). Aynı liste kötü kullanıcı adlarını ve profil isimlerini reddeder.
@@ -96,7 +109,7 @@ Karar 25 Aralık 2026'da verildi. Cüzdan, Ekmek kırıntısı ve mağaza ekran�
 
 - **İki para:** *Ekmek kırıntısı* (oyun parası) oynayarak ve ödüllü reklamla kazanılır. *İnci* (özel para) yalnızca gerçek parayla satılır.
 - **Kazanç:** kazanan 20, kaybeden 8 Ekmek kırıntısı alır, 24 saatte en çok 300. Maçı bırakan ya da süresi üç kez dolan almaz. Online'da gelen bota karşı da kazanılır; menüdeki bot maçı telefonda oynandığı için kazandırmaz. Sayılar `config/cosmetics.json` içinde, `earn` altındadır.
-- **Kozmetikler** İnci ile alınır, satılık VS arka planları dahil. Birkaç basit eşya Ekmek kırıntısıyla alınır: şimdilik dört ördek rengi, 300 ile 600 arası. Her eşyanın para birimi (`currency`) ve fiyatı (`price`) `config/cosmetics.json` içinde durur; İnci fiyatları satış başlayana kadar taslaktır. Dosya değişince uygulamadaki kopyası da değişir ve sunucu yeniden başlatılır.
+- **Kozmetikler** İnci ile alınır, satılık VS arka planları dahil. Birkaç basit eşya Ekmek kırıntısıyla alınır: şimdilik dört tavuk rengi, 300 ile 600 arası. Her eşyanın para birimi (`currency`) ve fiyatı (`price`) `config/cosmetics.json` içinde durur; İnci fiyatları satış başlayana kadar taslaktır. Dosya değişince uygulamadaki kopyası da değişir ve sunucu yeniden başlatılır.
 - **Ödüllü reklam:** oyuncu isterse izler, Ekmek kırıntısı alır.
 - **Geçiş reklamı:** 5 maçta bir, yalnızca maç bittikten sonra. Sayı sunucu ayarıdır, sürüm çıkmadan değişir.
 - **Reklamsız paket:** İnci ile bir kez alınır, geçiş reklamını kaldırır. Ödüllü reklam isteğe bağlı kalır.
@@ -131,6 +144,7 @@ Sunucuda (`internal/store/wallet.go`):
 - Kurallar `internal/duel` içinde, dış dünyaya dokunmaz.
 - Odalar ve süreler `internal/match`, HTTP `internal/api`.
 - Son sözü sunucu söyler; uygulama yalnızca niyet gönderir (`seq` + hedef kare).
+- Maç bilgisindeki `boss` kralın yerini (`at`), hedefini (`target`, 0 ise yok) ve kaç hamle sonra atlayacağını (`wait`) söyler. Kralın atlayışı izlenirken hamle süresi işlemez.
 
 | Çağrı | İş |
 |---|---|
@@ -158,9 +172,9 @@ Sunucuda (`internal/store/wallet.go`):
 
 - Oyuncular PostgreSQL'de durur (`internal/store`), şema sunucu açılırken güncellenir.
 - Bota karşı hesapsız oynanır. Online, arkadaş ve dereceli maç hesap ister.
-- Hesapta iki isim vardır: **kullanıcı adı** ördeğin adıdır, benzersizdir ve rakipler onu görür; **profil ismi** serbesttir.
+- Hesapta iki isim vardır: **kullanıcı adı** tavuğun adıdır, benzersizdir ve rakipler onu görür; **profil ismi** serbesttir.
 - Dünya sıralaması herkes için tektir: önce lig, sonra puan, sonra galibiyet. Eşitler aynı sırayı paylaşır. Bir oyuncunun sırası bellekteki puan dağılımından bulunur; başkalarının puanı en çok 10 saniye eskidir (`internal/store/ladder.go`).
-- İnsanlar arasındaki ve online bot maçı 5 saniyelik geri sayımla başlar; ekranda iki ördek, adları ve sıraları, dereceli maçta ligleri görünür.
+- İnsanlar arasındaki ve online bot maçı 5 saniyelik geri sayımla başlar; ekranda iki tavuk, adları ve sıraları, dereceli maçta ligleri görünür.
 - Başlangıç eşyaları herkesindir. Satın alınanlar `player_items` tablosunda durur ve yalnızca sahibi giyebilir.
 - Ligler: Bronz, Gümüş, Altın, Platin, Elmas. Kurallar ve sayılar `internal/league` içinde:
   - Galibiyet +25, mağlubiyet -20 puan.
@@ -189,7 +203,7 @@ Sunucuda (`internal/store/wallet.go`):
 
 ### Google ve Apple ile giriş
 
-- **Google, Android:** Google'ın kendi penceresi açılır (Credential Manager). Kodu `app/addons/google_sign_in` içindedir, her dışa aktarmada Android sürümüne eklenir. Yeni oyuncu ardından ördeğinin adını ve profil ismini seçer.
+- **Google, Android:** Google'ın kendi penceresi açılır (Credential Manager). Kodu `app/addons/google_sign_in` içindedir, her dışa aktarmada Android sürümüne eklenir. Yeni oyuncu ardından tavuğunun adını ve profil ismini seçer.
 - Google Cloud'da iki kimlik gerekir:
   - **Android:** paket adı `com.berkanyldrim.noobducky` ve imzanın SHA-1'i. Kodda yazmaz. Play Store imzası için ikinci bir tane açılır.
   - **Web application:** kimliği `noobducky/google_client_id` ayarına ve sunucuda `ORDEK_GOOGLE_CLIENT_IDS` değişkenine yazılır. Gizli anahtarı (client secret) kullanılmaz.
@@ -199,7 +213,7 @@ Sunucuda (`internal/store/wallet.go`):
 ## Sıra
 
 1. ~~Sunucu: kurallar, bot, arkadaş odası, süre, yeniden bağlanma, kozmetik listesi~~
-2. Uygulama: ~~3D gölet, parçalı ördek, bota karşı maç~~; ardından gerçek telefonda reklam ve satın alma kontrolü
+2. Uygulama: ~~3D tahta, parçalı tavuk, bota karşı maç~~; ardından gerçek telefonda reklam ve satın alma kontrolü
 3. ~~Uygulamada arkadaşla maç~~
 4. ~~Rastgele eşleşme, kalıcı hesap ve veritabanı, ligler~~
 5. ~~Hesaplar, davet linki, VS ekranı, dünya sıralaması~~
@@ -207,6 +221,7 @@ Sunucuda (`internal/store/wallet.go`):
 7. ~~Uygulamada Google ve Apple düğmeleri, Android'de Google girişi~~; Google ve Apple kimlikleri, Apple girişi, iPhone'da Google girişi ve davet linki
 8. ~~İfadeler, maç sohbeti, engelleme ve şikâyet, uygulama içinden hesap silme~~; Google Play bir de hesap silme isteği için web sayfası ister, alan adıyla birlikte yapılacak
 9. ~~Cüzdan, Ekmek kırıntısı, mağaza ekranı~~
-10. İnci satışı, reklamlar ve reklamsız paket (bkz. Gelir), sunucunun yayına alınması, ses, yayın
+10. ~~Tahta arena, boss, kazanma sahnesi, ördek yerine tavuk~~; ibik çeşitleri, oyunun yeni adı
+11. İnci satışı, reklamlar ve reklamsız paket (bkz. Gelir), sunucunun yayına alınması, ses, yayın
 
-İlk sürümde yok: maç dışı sohbet, klan, bölümler, boss, özel güçler.
+İlk sürümde yok: maç dışı sohbet, klan, bölümler, özel güçler.
