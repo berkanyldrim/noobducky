@@ -45,6 +45,11 @@ var _boss := randi() % Duel.BOSSES.size() ## the last one the bot matches had
 
 func _ready() -> void:
 	randomize()
+	add_child(Sound.new())
+	%Mute.pressed.connect(func() -> void:
+		var on := not (Sound.effects or Sound.music)
+		Sound.choose(on, on)
+		show_sound())
 	_still = DisplayServer.accessibility_should_reduce_animation() == 1
 	for i in 2:
 		chickens.append(Chicken.new())
@@ -117,9 +122,16 @@ func show_menu() -> void:
 	fit()
 
 
+func show_sound() -> void:
+	var on := Sound.effects or Sound.music
+	%Mute.icon = preload("res://icons/sound.svg") if on else preload("res://icons/sound_off.svg")
+	%Mute.accessibility_name = "Sesi kapat" if on else "Sesi aç"
+
+
 func enter_match(kind: String, called: Array[String], looks: Array) -> void:
 	mode = kind
 	names = called
+	show_sound()
 	for i in 2:
 		chickens[i].wear(looks[i])
 		chickens[i].show()
@@ -370,6 +382,7 @@ func play(to: int) -> void:
 	var time := .85 if fly else .42
 	chicken.facing = atan2(b.x - a.x, b.z - a.z)
 	chicken.act("fly" if fly else "hop")
+	Sound.play("fly" if fly else "cluck%d" % randi_range(1, 3), .08)
 	chicken.travel(b, .12, time, 1.55 if fly else .45)
 	if not await wait(.12, id):
 		return
@@ -377,12 +390,15 @@ func play(to: int) -> void:
 	if not await wait(.18, id):
 		return
 	board.lay(from)
+	Sound.play("lay", .06)
 	board.shock(a, .5)
 	if not await wait(time - .18, id):
 		return
 	chicken.act("land")
 	board.push(to, -2.6 if fly else -1.5)
 	board.shock(b, 1.0 if fly else .6)
+	board.wave(b, 1.0 if fly else .5)
+	Sound.play("land" if fly else "step", .08)
 	if fly:
 		board.dust(b)
 	if duel.reason == "hit":
@@ -430,6 +446,8 @@ func boss_strikes(from: int, cells: PackedInt32Array, id: int) -> bool:
 	# The bull reaches the loser before the end of its run.
 	if not await wait(Boss.TIME * (a.distance_to(where) / a.distance_to(b) if hurt and duel.boss == "bull" else 1.0), id):
 		return false
+	Sound.play("stone" if duel.boss == "crow" else "land")
+	board.wave(b if from else Board.at(cells[0]), 1)
 	for cell in cells if duel.boss == "crow" else PackedInt32Array([duel.boss_at]):
 		board.push(cell, -3)
 		board.shock(Board.at(cell), 1.2)
@@ -449,6 +467,7 @@ func knock_off(chicken: Chicken, from: Vector3, push: Vector3, id: int) -> bool:
 	chicken.act("fall")
 	chicken.travel(side, 0, .95, 2)
 	pop_hit()
+	Sound.play("hit")
 	Input.vibrate_handheld(60)
 	if not _still:
 		shake = .14
@@ -457,6 +476,7 @@ func knock_off(chicken: Chicken, from: Vector3, push: Vector3, id: int) -> bool:
 		if id != game:
 			return false
 		Engine.time_scale = 1
+	Sound.play("fall")
 	if not await wait(.85, id):
 		return false
 	chicken.soak()
@@ -487,9 +507,12 @@ func pose_end() -> void:
 	chickens[duel.winner].act("win")
 	if not duel.reason in ["hit", "boss"]:
 		chickens[1 - duel.winner].act("sad")
-		# After the last round the egg waits for the stage.
-		if not (latest.phase == "finished" if online() else score.max() == WINS):
-			chickens[1 - duel.winner].egg(.4)
+	# After the last round the jingle and the egg wait for the stage.
+	if latest.phase == "finished" if online() else score.max() == WINS:
+		return
+	Sound.play("round_lost" if duel.winner else "round_won")
+	if not duel.reason in ["hit", "boss"]:
+		chickens[1 - duel.winner].egg(.4)
 
 
 ## A won match ends on the stage, a moment after its last move.
@@ -510,6 +533,8 @@ func celebrate() -> void:
 		if id == game:
 			set_stage(true)
 			stage.open(chickens, duel.winner, names, _still)
+			Sound.play("lost" if duel.winner else "won")
+			Sound.hush(2.2 if duel.winner else 3.6)
 			fit()
 			show_state())
 	t.tween_property(veil, "modulate:a", 0, .4)
@@ -536,7 +561,7 @@ func set_stage(on: bool) -> void:
 func show_state() -> void:
 	var over := duel.reason != "" and not busy
 	var mine := duel.moves(0) if my_turn() else PackedInt32Array()
-	board.mark(duel.pos[0], duel.pos[1], mine)
+	board.mark(duel.pos[0], duel.pos[1], mine, duel.danger)
 	%Score.text = "%d – %d" % score
 	%Title.text = "Raunt %d" % maxi(1, shown_round if online() else score[0] + score[1] + int(not over))
 	if duel.boss:
@@ -555,7 +580,7 @@ func show_state() -> void:
 	if over:
 		%Message.text = ending()
 	elif my_turn():
-		%Message.text = "Rakibe dokun: GÜM!" if mine.has(duel.pos[1]) else Boss.WORDS[duel.boss].warn if duel.danger else "Sıra sende: bir halkaya dokun"
+		%Message.text = "Rakibe dokun: GÜM!" if mine.has(duel.pos[1]) else Boss.WORDS[duel.boss].warn if duel.danger else "Sıra sende: ışıklı bir kareye dokun"
 	elif duel.reason:
 		%Message.text = "GÜM!" if duel.reason == "hit" else Boss.WORDS[duel.boss].now if duel.reason == "boss" else ""
 	elif duel.turn == 1:

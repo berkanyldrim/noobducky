@@ -116,19 +116,47 @@ toggle_mode = true
 button_group = SubResource("kinds")
 text = "VS ekranı"
 
+[node name="Options" type="Button" parent="Sheets/ProfileSheet/Box/Kinds/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Tab"
+toggle_mode = true
+button_group = SubResource("kinds")
+text = "Ayarlar"
+
 [node name="Wardrobe" type="GridContainer" parent="Sheets/ProfileSheet/Box"]
 unique_name_in_owner = true
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 6
 
-[node name="Done" type="Button" parent="Sheets/ProfileSheet/Box"]
+[node name="Settings" type="VBoxContainer" parent="Sheets/ProfileSheet/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 50)
-text = "Tamam"
+visible = false
 
-[node name="More" type="HBoxContainer" parent="Sheets/ProfileSheet/Box"]
+[node name="Sounds" type="HBoxContainer" parent="Sheets/ProfileSheet/Box/Settings"]
 
-[node name="Blocks" type="Button" parent="Sheets/ProfileSheet/Box/More"]
+[node name="Effects" type="Button" parent="Sheets/ProfileSheet/Box/Settings/Sounds"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Plain"
+theme_override_font_sizes/font_size = 15
+theme_override_constants/icon_max_width = 20
+text = ""
+
+[node name="Music" type="Button" parent="Sheets/ProfileSheet/Box/Settings/Sounds"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Plain"
+theme_override_font_sizes/font_size = 15
+theme_override_constants/icon_max_width = 20
+text = ""
+
+[node name="More" type="HBoxContainer" parent="Sheets/ProfileSheet/Box/Settings"]
+
+[node name="Blocks" type="Button" parent="Sheets/ProfileSheet/Box/Settings/More"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 size_flags_horizontal = 3
@@ -136,7 +164,7 @@ theme_type_variation = &"Plain"
 theme_override_font_sizes/font_size = 15
 text = "Engellediklerim"
 
-[node name="Account" type="Button" parent="Sheets/ProfileSheet/Box/More"]
+[node name="Account" type="Button" parent="Sheets/ProfileSheet/Box/Settings/More"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 size_flags_horizontal = 3
@@ -144,13 +172,18 @@ theme_type_variation = &"Plain"
 theme_override_font_sizes/font_size = 15
 text = ""
 
-[node name="Delete" type="Button" parent="Sheets/ProfileSheet/Box/More"]
+[node name="Delete" type="Button" parent="Sheets/ProfileSheet/Box/Settings/More"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 size_flags_horizontal = 3
 theme_type_variation = &"Plain"
 theme_override_font_sizes/font_size = 15
 text = "Hesabı sil"
+
+[node name="Done" type="Button" parent="Sheets/ProfileSheet/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+text = "Tamam"
 
 [node name="FriendSheet" type="PanelContainer" parent="Sheets"]
 unique_name_in_owner = true

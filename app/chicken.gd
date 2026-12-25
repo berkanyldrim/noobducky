@@ -112,6 +112,7 @@ func travel(to: Vector3, wait: float, time: float, height: float, up := 0.0) -> 
 func soak() -> void:
 	_stars.show()
 	act("wet")
+	Sound.play("thump")
 	_path = create_tween()
 	_path.tween_property(self, "position:y", Board.GROUND - .3, .16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	_path.tween_property(self, "position:y", Board.GROUND + .12, .9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
@@ -139,7 +140,8 @@ func egg(wait: float) -> void:
 		whole.hide()
 		mess.show()
 		_comb.hide()
-		_egg.get_node("shards").emitting = true)
+		_egg.get_node("shards").emitting = true
+		Sound.play("egg"))
 	t.tween_property(mess, "scale", Vector3.ONE, .5).from(Vector3(1.5, .2, 1.5)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
 	t.parallel().tween_property(mess.get_node("drips"), "scale:y", 1.0, 2.5).from(.3)
 

@@ -125,6 +125,7 @@ func take(lines: Array, chat: bool, quiet: bool, over: bool) -> void:
 
 
 func pop(l: Dictionary) -> void:
+	Sound.play("cluck1", .15)
 	var b := _bubbles[l.seat]
 	b.get_node("Text").visible = l.has("text")
 	b.get_node("Face").visible = l.has("emote")

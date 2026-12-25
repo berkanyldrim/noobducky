@@ -7,7 +7,7 @@ const TIME := .75 ## seconds until a strike lands
 const DANGER := Color(2.0, .3, 2.0) ## above 1 it glows
 const PERCH := Vector3(0, .12, -3.2) ## the crow's place, on the far side of the frame
 const WORDS := {
-	"frog": {"name": "Kurbağa Kral", "warn": "Mor halkadan uzak dur, kral oraya atlayacak", "now": "Kral geliyor!", "won": "Kral rakibinin üstüne atladı.", "lost": "Kral senin üstüne atladı."},
+	"frog": {"name": "Kurbağa Kral", "warn": "Mor kareden uzak dur, kral oraya atlayacak", "now": "Kral geliyor!", "won": "Kral rakibinin üstüne atladı.", "lost": "Kral senin üstüne atladı."},
 	"bull": {"name": "Kızgın Boğa", "warn": "Mor yoldan çekil, boğa oradan koşacak", "now": "Boğa koşuyor!", "won": "Boğa rakibini savurdu.", "lost": "Boğa seni savurdu."},
 	"mole": {"name": "Köstebek", "warn": "Mor karelerden uzak dur, köstebek orada çıkacak", "now": "Köstebek kazıyor!", "won": "Köstebek rakibini havaya fırlattı.", "lost": "Köstebek seni havaya fırlattı."},
 	"crow": {"name": "Kara Karga", "warn": "Mor karelerden uzak dur, oraya taş düşecek", "now": "Taşlar düşüyor!", "won": "Karganın taşı rakibine geldi.", "lost": "Karganın taşı sana geldi."},
@@ -21,21 +21,20 @@ var _path: Tween
 var _models := {}
 var _body: Node3D
 var _limbs := {} ## the parts that move: the bull's legs, the crow's wings
-var _dots: Array[MeshInstance3D] = []
-var _rings: Array[MeshInstance3D] = [] ## one for each tile a strike can hit
-var _counts: Array[Label3D] = [] ## on the rings: how many moves are left
+var _marks: Array[Mark] = [] ## one for each tile a strike can hit
+var _counts: Array[Label3D] = [] ## above them: how many moves are left
+var _darts: Array[MeshInstance3D] = [] ## fly along the frog's jump
+var _aimed := false ## the marks are up
+var _from := Vector3.ZERO
+var _to := Vector3.ZERO
 var _stones: Array[Node3D] = []
 
 
 func _ready() -> void:
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = DANGER
-	var ring := TorusMesh.new()
-	ring.inner_radius = .3
-	ring.outer_radius = .4
 	for i in 5:
-		_rings.append(_mark(ring, paint))
+		_marks.append(Mark.new())
+		_marks[i].top_level = true # stays on its tile while the boss moves
+		add_child(_marks[i])
 		var count := Label3D.new()
 		count.font_size = 96
 		count.outline_size = 30
@@ -43,14 +42,24 @@ func _ready() -> void:
 		count.outline_modulate = Color("4a1266")
 		count.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		count.no_depth_test = true
-		count.position.y = .26
-		_rings[i].add_child(count)
+		count.render_priority = 3
+		count.outline_render_priority = 2
+		count.top_level = true
+		add_child(count)
 		_counts.append(count)
-	var dot := SphereMesh.new()
-	dot.radius = .07
-	dot.height = .07
-	for i in 5:
-		_dots.append(_mark(dot, paint))
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = DANGER
+	var dart := PrismMesh.new() # points the way it flies
+	dart.size = Vector3(.2, .2, .05)
+	for i in 6:
+		var m := MeshInstance3D.new()
+		m.mesh = dart
+		m.material_override = paint
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.top_level = true
+		add_child(m)
+		_darts.append(m)
 	for id in Duel.BOSSES:
 		_models[id] = load("res://models/%s.scn" % id).instantiate()
 		add_child(_models[id])
@@ -67,16 +76,6 @@ func use_font(font: Font) -> void:
 		count.font = font
 
 
-func _mark(mesh: Mesh, paint: Material) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	m.mesh = mesh
-	m.material_override = paint
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.top_level = true # stays on its tile while the boss moves
-	add_child(m)
-	return m
-
-
 ## Where a boss stands: the crow is not on the board.
 static func home(cell: int) -> Vector3:
 	return Board.at(cell) + Vector3.UP * Chicken.REST if cell else PERCH
@@ -89,6 +88,7 @@ func follow(duel: Duel) -> void:
 	if _path:
 		_path.kill()
 	_busy = false
+	_aimed = false
 	for stone in _stones:
 		stone.hide()
 	if not visible:
@@ -104,27 +104,37 @@ func follow(duel: Duel) -> void:
 
 func aim(duel: Duel) -> void:
 	var cells := Duel.cells(0 if duel.reason else duel.danger)
-	for i in _rings.size():
-		_rings[i].visible = i < cells.size()
-		if _rings[i].visible:
-			_rings[i].position = Board.at(cells[i]) + Vector3.UP * .14
-			_counts[i].visible = not duel.goal or cells[i] == duel.goal
-			_counts[i].text = str(duel.boss_wait)
-	var path := cells and kind in ["frog", "bull"]
-	for dot in _dots:
-		dot.visible = path
-	if not path:
-		return
-	var a := Board.at(duel.boss_at)
-	var b := Board.at(duel.goal)
-	facing = atan2(b.x - a.x, b.z - a.z)
-	for i in _dots.size():
-		var k := (i + 1.0) / (_dots.size() + 1)
-		_dots[i].position = a.lerp(b, k) + Vector3.UP * (.12 + (3.2 * k * (1 - k) if kind == "frog" else 0.0))
+	if cells and not _aimed:
+		Sound.play("warn")
+	var fresh := not _aimed
+	_aimed = not cells.is_empty()
+	_from = Board.at(duel.boss_at)
+	_to = Board.at(duel.goal)
+	for i in _marks.size():
+		_counts[i].visible = i < cells.size() and (not duel.goal or cells[i] == duel.goal)
+		if i >= cells.size():
+			_marks[i].hide()
+			continue
+		var here := Board.at(cells[i])
+		_counts[i].position = here + Vector3.UP * .4
+		_counts[i].text = str(duel.boss_wait)
+		if not fresh:
+			continue
+		# Arrows run along the bull's way, and away from where the mole comes up.
+		var way := _to - _from if kind == "bull" else here - _to
+		if kind == "bull" or kind == "mole" and cells[i] != duel.goal:
+			_marks[i].put(cells[i], Mark.LANE, way, .08 * here.distance_to(_from if kind == "bull" else _to))
+		else:
+			_marks[i].put(cells[i], Mark.BLAST)
+	for dart in _darts:
+		dart.visible = _aimed and kind == "frog"
+	if cells and kind in ["frog", "bull"]:
+		facing = atan2(_to.x - _from.x, _to.z - _from.z)
 
 
 ## Goes to its new place and lands there after TIME. `cells` are the tiles it strikes.
 func strike(to: Vector3, cells: PackedInt32Array) -> void:
+	Sound.play(kind)
 	var from := position
 	_busy = true
 	_path = create_tween()
@@ -171,10 +181,12 @@ func _process(dt: float) -> void:
 	var limbs: Array = _limbs[kind]
 	for i in limbs.size():
 		if kind == "bull": # gallops, or paws the ground before it runs
-			limbs[i].rotation.x = sin(_now * 38 + PI * (i % 2)) * .9 if _busy else -.7 * maxf(0, sin(_now * 7)) if i == 0 and _dots[0].visible else 0.0
+			limbs[i].rotation.x = sin(_now * 38 + PI * (i % 2)) * .9 if _busy else -.7 * maxf(0, sin(_now * 7)) if i == 0 and _aimed else 0.0
 		else:
 			limbs[i].rotation.z = (1 - 2 * i) * (.9 * sin(_now * 26) - .7 if _busy else .06 * sin(_now * 3))
-	for ring in _rings:
-		ring.scale = Vector3.ONE * (1 + .1 * sin(_now * 6))
-	for i in _dots.size():
-		_dots[i].scale = Vector3.ONE * (1 + .45 * sin(_now * 7 - i))
+	if _darts[0].visible:
+		for i in _darts.size():
+			var k := fmod((i + _now * 1.4) / _darts.size(), 1)
+			var way := _to - _from + Vector3.UP * 3.2 * (1 - 2 * k)
+			_darts[i].position = _from.lerp(_to, k) + Vector3.UP * (.12 + 3.2 * k * (1 - k))
+			_darts[i].basis = Basis(Quaternion(Vector3.UP, way.normalized())).scaled(Vector3.ONE * minf(1, 6 * k * (1 - k) + .1))
