@@ -14,3 +14,7 @@
 - Three themes the player switches between (Sunny Pond, Lantern Night, Lotus Garden): colours, fonts, home screens, pond and garden.
 - Backgrounds for each player's half of the VS screen, two free and four locked until the shop exists.
 - Design document: income plan with two currencies, a shop, rewarded ads and an ad every five matches.
+- Emotes and a chat in matches: the chat lives only during the match, with masked bad words, links and phone numbers, blocking and reporting. Rude names are refused.
+- Accounts can be deleted in the app.
+- Server: a player's world rank no longer counts the whole table on every call, two players waiting at once are both found by later ones, and passwords are hashed before a database connection is taken.
+- Design document: currencies are named İnci and Ekmek kırıntısı, and a few simple items cost Ekmek kırıntısı.

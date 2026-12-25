@@ -19,6 +19,7 @@ const LEAGUES := {
 var url: String = OS.get_environment("ORDEK_SERVER") if OS.has_environment("ORDEK_SERVER") else ProjectSettings.get_setting("noobducky/server_url", "")
 var token := "" ## of the session; empty when nobody is signed in
 var profile := NOBODY.duplicate(true)
+var agreed := false ## to the rules of the chat
 var unsent := false ## the player changed the profile and the server does not know
 var connected := false ## the last call reached the server
 var room := "" ## the match being watched
@@ -38,6 +39,7 @@ func _ready() -> void:
 		token = saved.token
 		profile.merge(saved.profile, true)
 		unsent = saved.unsent
+		agreed = saved.get("agreed", false)
 
 
 func _save() -> void:
@@ -45,7 +47,7 @@ func _save() -> void:
 		return
 	var f := FileAccess.open(ACCOUNT, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"token": token, "profile": profile, "unsent": unsent}))
+		f.store_string(JSON.stringify({"token": token, "profile": profile, "unsent": unsent, "agreed": agreed}))
 
 
 static func league_name(rank: Dictionary) -> String:
@@ -141,6 +143,28 @@ func _forget() -> void:
 	profile_changed.emit()
 
 
+func agree() -> void:
+	agreed = true
+	_save()
+
+
+## Deletes the account for good. Returns "" or what went wrong.
+func erase(username: String) -> String:
+	var res := await ask(HTTPClient.METHOD_DELETE, "/v1/me", {"username": username})
+	if res.status != 204:
+		return res.body.get("error", "offline")
+	_forget()
+	return ""
+
+
+func blocks() -> Dictionary:
+	return await ask(HTTPClient.METHOD_GET, "/v1/blocks")
+
+
+func unblock(username: String) -> bool:
+	return (await ask(HTTPClient.METHOD_DELETE, "/v1/blocks/" + username.uri_encode())).status == 204
+
+
 func leaderboard() -> Dictionary:
 	return await ask(HTTPClient.METHOD_GET, "/v1/leaderboard")
 
@@ -195,6 +219,12 @@ func enter(path: String, body: Dictionary) -> String:
 
 func move(seq: int, to: int) -> bool:
 	return (await ask(HTTPClient.METHOD_POST, "/v1/rooms/%s/moves" % room, {"seq": seq, "to": to})).status == 204
+
+
+## Says, blocks or reports something in the match. Returns "" or what went wrong.
+func tell(what: String, body := {}) -> String:
+	var res := await ask(HTTPClient.METHOD_POST, "/v1/rooms/%s/%s" % [room, what], body)
+	return "" if res.status == 204 else res.body.get("error", "offline")
 
 
 ## Gives up the room, and the match when it has started.

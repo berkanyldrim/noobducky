@@ -62,6 +62,8 @@ type Player struct {
 	Loadout cosmetics.Loadout `json:"loadout"`
 	Rank    *league.Rank      `json:"rank,omitempty"`  // when the match began
 	Place   int               `json:"place,omitempty"` // in the world, when the match began
+	Muted   bool              `json:"-"`               // may not chat
+	Avoid   []string          `json:"-"`               // ids of players not to meet, and not to chat with
 }
 
 type Last struct {
@@ -97,6 +99,9 @@ type Snapshot struct {
 	Last    *Last     `json:"last,omitempty"`
 	Result  *Result   `json:"result,omitempty"`
 	MsLeft  int64     `json:"ms_left"`
+	Talk    []Line    `json:"talk"`            // newest last, gone when the match ends
+	Chat    bool      `json:"chat"`            // text may be sent
+	Quiet   bool      `json:"quiet,omitempty"` // one blocked the other: no emotes either
 	due     time.Time // for MsLeft
 }
 
@@ -120,6 +125,10 @@ type Room struct {
 	due     time.Time
 	timer   *time.Timer
 	watch   [2]chan Snapshot
+	talk    []Line
+	said    int // lines so far
+	quiet   bool
+	told    [2]bool // reported the rival
 }
 
 func newRoom(h *Hub, code string, m Mode, host Player) *Room {
@@ -224,6 +233,7 @@ func (r *Room) bot(l duel.Level) Player { return Player{Name: "Bot", Bot: l, Loa
 
 func (r *Room) start(p Player) {
 	r.players = append(r.players, p)
+	r.quiet = r.players[0].avoids(p)
 	if r.mode == Practice {
 		r.startRound()
 		return
@@ -353,6 +363,7 @@ func (r *Room) changed(after time.Duration, then func()) {
 	if r.timer != nil {
 		r.timer.Stop()
 	}
+	r.publish()
 	seq := r.seq
 	r.timer = time.AfterFunc(after, func() {
 		r.mu.Lock()
@@ -361,6 +372,10 @@ func (r *Room) changed(after time.Duration, then func()) {
 			then()
 		}
 	})
+}
+
+// publish sends the state to whoever watches.
+func (r *Room) publish() {
 	for seat, ch := range r.watch {
 		if ch == nil {
 			continue
@@ -375,7 +390,11 @@ func (r *Room) changed(after time.Duration, then func()) {
 
 func (r *Room) snapshot(seat int) Snapshot {
 	s := Snapshot{Code: r.code, Mode: r.mode, Seq: r.seq, You: seat, Phase: r.phase, Players: slices.Clone(r.players), Score: r.score,
-		Round: r.round, Sunk: []int{}, Pos: r.state.Pos, Turn: r.state.Turn, Moves: [2][]int{{}, {}}, Last: r.last, Result: r.result, due: r.due}
+		Round: r.round, Sunk: []int{}, Pos: r.state.Pos, Turn: r.state.Turn, Moves: [2][]int{{}, {}}, Last: r.last, Result: r.result, due: r.due,
+		Talk: []Line{}, Chat: r.chat(), Quiet: r.quiet}
+	if r.phase != Finished && !r.quiet {
+		s.Talk = append(s.Talk, r.talk...)
+	}
 	if r.round > 0 {
 		for c, sunk := range r.state.Sunk {
 			if sunk {

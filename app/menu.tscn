@@ -122,11 +122,31 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 50)
 text = "Tamam"
 
-[node name="Account" type="Button" parent="Sheets/ProfileSheet/Box"]
+[node name="More" type="HBoxContainer" parent="Sheets/ProfileSheet/Box"]
+
+[node name="Blocks" type="Button" parent="Sheets/ProfileSheet/Box/More"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
 theme_type_variation = &"Plain"
+theme_override_font_sizes/font_size = 15
+text = "Engellediklerim"
+
+[node name="Account" type="Button" parent="Sheets/ProfileSheet/Box/More"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Plain"
+theme_override_font_sizes/font_size = 15
 text = ""
+
+[node name="Delete" type="Button" parent="Sheets/ProfileSheet/Box/More"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Plain"
+theme_override_font_sizes/font_size = 15
+text = "Hesabı sil"
 
 [node name="FriendSheet" type="PanelContainer" parent="Sheets"]
 unique_name_in_owner = true
@@ -308,7 +328,8 @@ theme_type_variation = &"Sheet"
 [node name="Box" type="VBoxContainer" parent="Sheets/Board"]
 theme_override_constants/separation = 8
 
-[node name="Title" type="Label" parent="Sheets/Board/Box"]
+[node name="BoardTitle" type="Label" parent="Sheets/Board/Box"]
+unique_name_in_owner = true
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 22
 text = "Dünya sıralaması"

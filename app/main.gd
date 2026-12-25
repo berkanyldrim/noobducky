@@ -32,6 +32,7 @@ var _still := false ## the phone asks for less motion
 @onready var low: Control = %Low
 @onready var menu: Menu = %Menu
 @onready var versus: Versus = %Versus
+@onready var talk: Talk = %Talk
 
 
 func _ready() -> void:
@@ -53,6 +54,15 @@ func _ready() -> void:
 		b.pressed.connect(start_match.bind(b.name.to_lower()))
 	%Next.pressed.connect(_on_next)
 	%Back.pressed.connect(_on_back)
+	talk.ducks = ducks
+	talk.use(%EmoteButton, %ChatButton)
+	talk.emote.connect(_on_emote)
+	talk.text.connect(func(line: String) -> void:
+		var wrong := await Online.tell("say", {"text": line})
+		if wrong:
+			talk.refused(line, Menu.PROBLEMS.get(wrong, Menu.PROBLEMS.offline)))
+	talk.block.connect(func() -> void: _shun(["block"]))
+	talk.report.connect(func() -> void: _shun(["report", "block"]))
 	menu.play_bot.connect(func() -> void: start_match(level))
 	menu.look_changed.connect(wear)
 	Online.profile_changed.connect(func() -> void: # the server may know a newer look
@@ -110,6 +120,7 @@ func enter_match(kind: String, called: Array[String], looks: Array) -> void:
 	%Rival.get_node("Row/Box/Name").text = names[1]
 	%Picker.visible = kind == "bot"
 	menu.close()
+	talk.begin(kind == "bot")
 	$Panels.show()
 	fit()
 
@@ -170,6 +181,8 @@ func _notification(what: int) -> void:
 
 
 func _on_back() -> void:
+	if talk.back():
+		return
 	if online() and latest.phase != "finished" and Time.get_ticks_msec() > leaving_until:
 		leaving_until = Time.get_ticks_msec() + 3000
 		%Message.text = "Çıkarsan maçı kaybedersin. Çıkmak için bir daha dokun."
@@ -177,6 +190,31 @@ func _on_back() -> void:
 	if online():
 		Online.leave()
 	show_menu()
+
+
+# ---- talk ----
+
+func _on_emote(id: String) -> void:
+	if online():
+		Online.tell("say", {"emote": id})
+	else:
+		talk.pop({"seat": 0, "emote": id})
+	var against_bot: bool = not online() or in_seats(latest.players)[1].has("bot")
+	if against_bot and randf() < .6:
+		var here := mode
+		await get_tree().create_timer(randf_range(.8, 1.8)).timeout
+		if mode == here and not versus.visible:
+			talk.pop({"seat": 1, "emote": Talk.EMOTES.keys().pick_random()})
+
+
+func _shun(calls: Array) -> void:
+	for call: String in calls:
+		var wrong := await Online.tell(call)
+		if wrong:
+			talk.say(Menu.PROBLEMS.get(wrong, Menu.PROBLEMS.offline))
+			return
+	talk.back()
+	%Message.text = "Oyuncu engellendi." if calls.size() == 1 else "Şikâyetin bize ulaştı, oyuncu engellendi."
 
 
 # ---- online ----
@@ -195,7 +233,11 @@ func in_seats(pair: Array) -> Array:
 
 
 func _on_snapshot(s: Dictionary) -> void:
+	var only_talk: bool = online() and s.code == latest.code and s.seq == latest.seq
 	latest = s
+	if only_talk:
+		take_talk()
+		return
 	if s.phase == "waiting":
 		menu.waiting(s)
 		return
@@ -207,12 +249,18 @@ func _on_snapshot(s: Dictionary) -> void:
 		leaving_until = 0
 		enter_match(s.mode, [players[0].name, players[1].name], players.map(func(p: Dictionary) -> Dictionary: return p.loadout))
 		place(Duel.new()) # until the first round, which never comes if the rival leaves
+	take_talk()
 	if s.phase == "starting":
 		versus.open(players, s.mode == "ranked", int(s.ms_left))
 		return
 	versus.hide()
 	if not busy:
 		follow()
+
+
+func take_talk() -> void:
+	var lines: Array = latest.talk.map(func(l: Dictionary) -> Dictionary: return l.merged({"seat": seat(l.seat)}, true))
+	talk.take(lines, latest.chat, latest.get("quiet", false), latest.phase == "finished")
 
 
 ## Moves the pond towards the server's newest state: plays the last move when
@@ -496,6 +544,7 @@ func fit() -> void:
 	for panel in [top, low, menu]:
 		panel.offset_left = -half
 		panel.offset_right = half
+	talk.fit(half, low.offset_bottom, low.position.y - view.y)
 
 	if not mode: # the player's duck above the menu
 		camera.fov = 42

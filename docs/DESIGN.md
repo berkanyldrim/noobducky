@@ -52,15 +52,34 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
   - `Name` ve `Rank` yazıları zorunlu, `Face` ve `Bar` isteğe bağlıdır.
 - Bu şartları `app/tests/check.gd` denetler.
 
+## İfadeler ve sohbet
+
+- Maçta 8 ördek yüzünden biri gönderilir, ördeğin üstünde belirir. Liste iki yerdedir: `internal/match/talk.go` ve `app/talk.gd`; resimler `app/emotes/`. Bota da gönderilir, bot bazen karşılık verir.
+- Yazılı sohbet yalnızca iki insan arasındadır. En çok 80 karakter; oyuncu başına arka arkaya 4, sonra 1,5 saniyede bir ileti.
+- **Yazışma yalnızca maç odasının belleğindedir**, veritabanına ve kayıtlara yazılmaz. Maç bitince iki ekrandan da silinir. Sunucu onu, son anda yazılan da şikâyet edilebilsin diye oda kapanana kadar (1 dakika) tutar.
+- Küfür, link ve telefon numarası yıldızlanır (`internal/words`). Aynı liste kötü kullanıcı adlarını ve profil isimlerini reddeder.
+- **Engelle:** o maçta konuşma biter, iki oyuncu bir daha rastgele eşleşmez. Arkadaş odasında karşılaşırlarsa sohbet kapalıdır. Engel profildeki "Engellediklerim" listesinden kalkar.
+- **Şikâyet et:** oyuncuyu engeller ve o maçın yazışmasını 90 gün saklar.
+- Sohbeti ilk açan oyuncu kuralları kabul eder. Kural kabulü, süzgeç, şikâyet, engelleme ve uygulamadan hesap silme mağazaların şartıdır ([Google Play](https://support.google.com/googleplay/android-developer/answer/9876937), [App Store 1.2 ve 5.1.1](https://developer.apple.com/app-store/review/guidelines/)).
+
+### Şikâyetler
+
+Yeni şikâyet `ORDEK_REPORTS_TO` adresine mail olarak haber verilir. Mağazalar makul sürede bakılmasını bekler. Bakmak ve gerekirse sohbeti kapatmak için:
+
+```sql
+SELECT r.id, r.created_at, p.username AS reported, r.talk FROM reports r JOIN players p ON p.id = r.reported_id ORDER BY r.id DESC;
+UPDATE players SET muted = true WHERE username = '…'; -- ifade gönderebilir, yazamaz
+```
+
 ## Gelir
 
 Karar 25 Aralık 2026'da verildi, henüz kodlanmadı.
 
-- **İki para:** *oyun parası* oynayarak ve ödüllü reklamla kazanılır. *Özel para* yalnızca gerçek parayla satılır.
-- **Kozmetikler** özel parayla alınır, satılık VS arka planları dahil. Her eşyanın para birimi ve fiyatı `config/cosmetics.json` içinde durur; basit eşyaların oyun parasıyla satılması henüz karara bağlanmadı.
-- **Ödüllü reklam:** oyuncu isterse izler, oyun parası alır.
+- **İki para:** *Ekmek kırıntısı* (oyun parası) oynayarak ve ödüllü reklamla kazanılır. *İnci* (özel para) yalnızca gerçek parayla satılır.
+- **Kozmetikler** İnci ile alınır, satılık VS arka planları dahil. Birkaç basit eşya Ekmek kırıntısıyla da alınabilir. Her eşyanın para birimi ve fiyatı `config/cosmetics.json` içinde durur.
+- **Ödüllü reklam:** oyuncu isterse izler, Ekmek kırıntısı alır.
 - **Geçiş reklamı:** 5 maçta bir, yalnızca maç bittikten sonra. Sayı sunucu ayarıdır, sürüm çıkmadan değişir.
-- **Reklamsız paket:** özel parayla bir kez alınır, geçiş reklamını kaldırır. Ödüllü reklam isteğe bağlı kalır.
+- **Reklamsız paket:** İnci ile bir kez alınır, geçiş reklamını kaldırır. Ödüllü reklam isteğe bağlı kalır.
 - **Satılmaz:** maçı ya da ligi etkileyen hiçbir şey.
 
 Sunucuda nasıl olacak:
@@ -68,7 +87,7 @@ Sunucuda nasıl olacak:
 - Cüzdan sunucudadır, uygulama yalnızca gösterir. Her artış ve azalış bir deftere yazılır (`wallet_entries`: oyuncu, para birimi, miktar, sebep, tekil kaynak kimliği); bakiye defterin toplamıyla tutar.
 - Tekil kaynak kimliği aynı ödemenin ya da aynı reklam ödülünün iki kez yazılmasını engeller.
 - Eşya alımı tek veritabanı işlemidir: bakiye denetlenir, düşülür, `player_items` satırı eklenir.
-- Özel para ancak mağaza makbuzu sunucuda doğrulanınca, reklam ödülü ancak reklam ağının sunucuya imzalı bildirimiyle yazılır. İade edilen ödeme geri düşülür.
+- İnci ancak mağaza makbuzu sunucuda doğrulanınca, reklam ödülü ancak reklam ağının sunucuya imzalı bildirimiyle yazılır. İade edilen ödeme geri düşülür.
 
 ## Yaklaşımlar
 
@@ -101,6 +120,8 @@ Sunucuda nasıl olacak:
 | `POST /v1/auth/logout` | Oturumu kapatır |
 | `GET /v1/me` | Profil: isim, görünüm, sahip olunanlar, lig, maç sayıları |
 | `PUT /v1/me` | İsmi ve görünümü değiştirir |
+| `DELETE /v1/me` | Hesabı ve ona ait her şeyi siler; onay için kullanıcı adı yazılır |
+| `GET /v1/blocks`, `DELETE /v1/blocks/{ad}` | Engellenenler; engeli kaldırma |
 | `GET /v1/leaderboard` | Dünya sıralamasının ilk 100'ü |
 | `GET /j/{kod}` | Davet linkinin sayfası |
 | `GET /v1/cosmetics` | Kozmetik listesi |
@@ -108,6 +129,8 @@ Sunucuda nasıl olacak:
 | `POST /v1/rooms/{kod}/join` | Arkadaşın odasına girer |
 | `GET /v1/rooms/{kod}/stream` | Maçı canlı izler |
 | `POST /v1/rooms/{kod}/moves` | Hamle yapar |
+| `POST /v1/rooms/{kod}/say` | Yazı (`text`) ya da ifade (`emote`) gönderir |
+| `POST /v1/rooms/{kod}/block`, `/report` | Rakibi engeller; sohbeti şikâyet eder |
 | `POST /v1/rooms/{kod}/leave` | Bırakır; maç başladıysa hükmen kaybedilir |
 
 ## Oyuncu ve ligler
@@ -115,7 +138,7 @@ Sunucuda nasıl olacak:
 - Oyuncular PostgreSQL'de durur (`internal/store`), şema sunucu açılırken güncellenir.
 - Bota karşı hesapsız oynanır. Online, arkadaş ve dereceli maç hesap ister.
 - Hesapta iki isim vardır: **kullanıcı adı** ördeğin adıdır, benzersizdir ve rakipler onu görür; **profil ismi** serbesttir.
-- Dünya sıralaması herkes için tektir: önce lig, sonra puan, sonra galibiyet. Eşitler aynı sırayı paylaşır.
+- Dünya sıralaması herkes için tektir: önce lig, sonra puan, sonra galibiyet. Eşitler aynı sırayı paylaşır. Bir oyuncunun sırası bellekteki puan dağılımından bulunur; başkalarının puanı en çok 10 saniye eskidir (`internal/store/ladder.go`).
 - İnsanlar arasındaki ve online bot maçı 5 saniyelik geri sayımla başlar; ekranda iki ördek, adları ve sıraları, dereceli maçta ligleri görünür.
 - Başlangıç eşyaları herkesindir. Satın alınanlar `player_items` tablosunda durur ve yalnızca sahibi giyebilir.
 - Ligler: Bronz, Gümüş, Altın, Platin, Elmas. Kurallar ve sayılar `internal/league` içinde:
@@ -151,7 +174,8 @@ Sunucuda nasıl olacak:
 4. ~~Rastgele eşleşme, kalıcı hesap ve veritabanı, ligler~~
 5. ~~Hesaplar, davet linki, VS ekranı, dünya sıralaması~~
 6. ~~Temalar ve VS arka planları~~
-7. Uygulamada Google ve Apple düğmeleri (mağaza hesaplarından kimlikler gerekir), iPhone'da davet linki, uygulama içinden hesap silme (mağazalar şart koşar)
-8. Cüzdan, mağaza ve reklamlar (bkz. Gelir), sunucunun yayına alınması, ses, yayın
+7. Uygulamada Google ve Apple düğmeleri (mağaza hesaplarından kimlikler gerekir), iPhone'da davet linki
+8. ~~İfadeler, maç sohbeti, engelleme ve şikâyet, uygulama içinden hesap silme~~; Google Play bir de hesap silme isteği için web sayfası ister, alan adıyla birlikte yapılacak
+9. Cüzdan, mağaza ve reklamlar (bkz. Gelir), sunucunun yayına alınması, ses, yayın
 
-İlk sürümde yok: sohbet, klan, bölümler, boss, özel güçler.
+İlk sürümde yok: maç dışı sohbet, klan, bölümler, boss, özel güçler.

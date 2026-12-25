@@ -3,6 +3,7 @@ package match
 import (
 	"crypto/rand"
 	"errors"
+	"slices"
 	"sync"
 
 	"github.com/berkanyldrim/noobducky/server/internal/cosmetics"
@@ -27,7 +28,7 @@ type Hub struct {
 	mu     sync.Mutex
 	rooms  map[string]*Room
 	player map[string]*Room // the room each player was last seated in
-	queue  map[Mode]*Room   // the last room opened by Seek, maybe still waiting
+	queue  map[Mode][]*Room // opened by Seek and maybe still waiting, the oldest first
 }
 
 // Record saves a finished match between two people and returns where they now
@@ -35,7 +36,7 @@ type Hub struct {
 type Record func(m Mode, winner, loser string) ([2]league.Rank, error)
 
 func NewHub(record Record, botLook cosmetics.Loadout) *Hub {
-	return &Hub{record: record, botLook: botLook, rooms: map[string]*Room{}, player: map[string]*Room{}, queue: map[Mode]*Room{}}
+	return &Hub{record: record, botLook: botLook, rooms: map[string]*Room{}, player: map[string]*Room{}, queue: map[Mode][]*Room{}}
 }
 
 // Open makes a room. With a bot level the match starts at once; otherwise it
@@ -62,20 +63,22 @@ func (h *Hub) Open(host Player, bot duel.Level) (*Room, error) {
 func (h *Hub) Seek(p Player, m Mode) (*Room, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	waiting := h.queue[m]
-	if waiting != nil && waiting == h.player[p.ID] {
-		waiting = nil // their own, given up below
-	}
 	if old := h.busy(p.ID); old != nil {
 		return old, ErrBusy
 	}
-	if waiting != nil && waiting.Join(p) == nil {
-		h.player[p.ID] = waiting
-		return waiting, nil
+	for _, r := range slices.Clone(h.queue[m]) {
+		if !r.suits(p) {
+			continue
+		}
+		h.unqueue(r) // taken now, or not waiting any more
+		if r.Join(p) == nil {
+			h.player[p.ID] = r
+			return r, nil
+		}
 	}
 	r, err := h.open(p, m)
 	if err == nil {
-		h.queue[m] = r
+		h.queue[m] = append(h.queue[m], r)
 	}
 	return r, err
 }
@@ -87,6 +90,16 @@ func (h *Hub) Leave(code, id string) error {
 		return err
 	}
 	return r.leave(id)
+}
+
+// Free takes a player out of a room that waits. ErrBusy if a match is on.
+func (h *Hub) Free(id string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.busy(id) != nil {
+		return ErrBusy
+	}
+	return nil
 }
 
 // The methods below expect h.mu to be held.
@@ -101,8 +114,11 @@ func (h *Hub) busy(id string) *Room {
 	if !old.leaveIfIdle() {
 		return old
 	}
-	delete(h.rooms, old.code)
-	return nil
+	return nil // the room stays a while when it is over: the rival may still report its chat
+}
+
+func (h *Hub) unqueue(r *Room) {
+	h.queue[r.mode] = slices.DeleteFunc(h.queue[r.mode], func(q *Room) bool { return q == r })
 }
 
 func (h *Hub) open(host Player, m Mode) (*Room, error) {
@@ -153,9 +169,7 @@ func (h *Hub) remove(r *Room) {
 	if h.rooms[r.code] == r {
 		delete(h.rooms, r.code)
 	}
-	if h.queue[r.mode] == r {
-		delete(h.queue, r.mode)
-	}
+	h.unqueue(r)
 	for _, p := range r.players { // closed: seats no longer change
 		if h.player[p.ID] == r {
 			delete(h.player, p.ID)
