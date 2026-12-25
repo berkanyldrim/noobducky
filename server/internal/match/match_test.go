@@ -7,11 +7,18 @@ import (
 	"time"
 
 	"github.com/berkanyldrim/noobducky/server/internal/duel"
+	"github.com/berkanyldrim/noobducky/server/internal/league"
 )
+
+func newHub() *Hub {
+	return NewHub(func(Mode, string, string) ([2]league.Rank, error) {
+		return [2]league.Rank{{Points: 25}, {Points: 5}}, nil
+	}, nil)
+}
 
 func open(t *testing.T, h *Hub) (*Room, <-chan Snapshot, <-chan Snapshot) {
 	t.Helper()
-	r, err := h.Open(Player{ID: "a", Name: "A"}, "", nil)
+	r, err := h.Open(Player{ID: "a", Name: "A"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +38,7 @@ func open(t *testing.T, h *Hub) (*Room, <-chan Snapshot, <-chan Snapshot) {
 
 func TestFriendMatch(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h := NewHub()
+		h := newHub()
 		r, a, _ := open(t, h)
 		id := [2]string{"a", "b"}
 		s := <-a
@@ -68,7 +75,7 @@ func TestFriendMatch(t *testing.T) {
 
 func TestAwayPlayerForfeits(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		r, a, _ := open(t, NewHub())
+		r, a, _ := open(t, newHub())
 		autos := 0
 		for s := range a {
 			if s.Last != nil && s.Last.Auto {
@@ -98,7 +105,7 @@ func TestAwayPlayerForfeits(t *testing.T) {
 
 func TestReconnectAndBusy(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h := NewHub()
+		h := newHub()
 		r, old, _ := open(t, h)
 		<-old
 		again, stop, err := r.Watch("a")
@@ -120,12 +127,12 @@ func TestReconnectAndBusy(t *testing.T) {
 		if _, err := h.Join(r.Code(), Player{ID: "c"}); !errors.Is(err, ErrFull) {
 			t.Fatal(err)
 		}
-		if cur, err := h.Open(Player{ID: "a"}, duel.Easy, nil); !errors.Is(err, ErrBusy) || cur != r {
+		if cur, err := h.Open(Player{ID: "a"}, duel.Easy); !errors.Is(err, ErrBusy) || cur != r {
 			t.Fatal(err)
 		}
 		// a room nobody joined gives way to a new one, and expires by itself
-		w1, _ := h.Open(Player{ID: "d"}, "", nil)
-		w2, err := h.Open(Player{ID: "d"}, "", nil)
+		w1, _ := h.Open(Player{ID: "d"}, "")
+		w2, err := h.Open(Player{ID: "d"}, "")
 		if err != nil || w1 == w2 {
 			t.Fatal(err)
 		}
@@ -143,6 +150,67 @@ func TestReconnectAndBusy(t *testing.T) {
 		synctest.Wait()
 		if len(h.rooms) != 0 {
 			t.Fatal("rooms were kept")
+		}
+	})
+}
+
+func TestRankedSeek(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHub()
+		ghost, _ := h.Seek(Player{ID: "ghost"}, Ranked)
+		_, stop, _ := ghost.Watch("ghost")
+		stop() // closed the app while waiting
+		r, err := h.Seek(Player{ID: "a"}, Ranked)
+		if err != nil || r == ghost {
+			t.Fatal("matched with someone who left", err)
+		}
+		a, _, _ := r.Watch("a")
+		time.Sleep(5 * seekWait) // a ranked match never gets a bot
+		if s := <-a; s.Phase != Waiting {
+			t.Fatalf("%+v", s)
+		}
+		if other, _ := h.Seek(Player{ID: "x"}, Online); other == r {
+			t.Fatal("an online player joined a ranked room")
+		}
+		if _, err := h.Join(r.Code(), Player{ID: "y"}); !errors.Is(err, ErrNoRoom) {
+			t.Fatal("joined a ranked room by code", err)
+		}
+		if b, err := h.Seek(Player{ID: "b"}, Ranked); err != nil || b != r {
+			t.Fatal(err)
+		}
+		if err := h.Leave(r.Code(), "a"); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		s := <-a
+		if s.Phase != Finished || s.Result.Winner != 1 || s.Result.Reason != "forfeit" || s.Result.Ranks == nil || s.Result.Ranks[1].Points != 25 {
+			t.Fatalf("%+v %+v", s, s.Result)
+		}
+		if again, err := h.Seek(Player{ID: "a"}, Ranked); err != nil || again == r {
+			t.Fatal("cannot play again at once", err)
+		}
+		if mine, err := h.Seek(Player{ID: "a"}, Ranked); err != nil || len(mine.players) != 1 {
+			t.Fatal("matched with themselves", err)
+		}
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		if len(h.rooms)+len(h.player)+len(h.queue) != 0 {
+			t.Fatal("rooms were kept", h.rooms, h.player, h.queue)
+		}
+	})
+}
+
+func TestOnlineSeekGetsBot(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHub()
+		r, _ := h.Seek(Player{ID: "a"}, Online)
+		a, _, _ := r.Watch("a")
+		time.Sleep(seekWait + time.Millisecond)
+		if s := <-a; s.Phase != Playing || s.Players[1].Bot == "" {
+			t.Fatalf("%+v", s)
+		}
+		if other, _ := h.Seek(Player{ID: "b"}, Online); other == r {
+			t.Fatal("joined a full room")
 		}
 	})
 }

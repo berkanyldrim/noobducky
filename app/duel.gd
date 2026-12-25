@@ -1,5 +1,6 @@
 class_name Duel
-## One round of "Yüz ya da Uç", for matches played on the phone against a bot.
+## One round of "Yüz ya da Uç": matches against the bot are played on the phone,
+## online ones follow the server.
 ## Mirrors server/internal/duel: change the rules there first, then here.
 
 const SIZE := 6
@@ -48,6 +49,16 @@ func _init(first := 0) -> void:
 		if not is_sunk(a) and not reach[a].has(b):
 			pos = [a, b]
 			return
+
+
+## A round as the server tells it.
+static func from_server(gone: Array, at: Array[int], whose: int) -> Duel:
+	var d := Duel.new(whose)
+	d.sunk = 0
+	for c in gone:
+		d.sunk |= 1 << int(c)
+	d.pos = at
+	return d
 
 
 func is_sunk(cell: int) -> bool:

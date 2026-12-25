@@ -8,6 +8,8 @@ extends Panel
 
 func draw_duck(loadout: Dictionary) -> void:
 	var view: SubViewport = $View
+	for old in view.find_children("*", "Duck", false, false):
+		old.free()
 	var duck := Duck.new()
 	view.add_child(duck)
 	duck.wear(loadout)

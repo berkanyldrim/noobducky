@@ -12,6 +12,7 @@ import (
 
 	"github.com/berkanyldrim/noobducky/server/internal/cosmetics"
 	"github.com/berkanyldrim/noobducky/server/internal/match"
+	"github.com/berkanyldrim/noobducky/server/internal/store/storetest"
 )
 
 type client struct {
@@ -33,10 +34,15 @@ func (c client) do(method, path string, body any) *http.Response {
 	return res
 }
 
-func (c client) call(want int, path string, body any) map[string]string {
+func (c client) call(want int, path string, body any) obj {
 	c.t.Helper()
-	res := c.do("POST", path, body)
-	out := map[string]string{}
+	return c.send(want, "POST", path, body)
+}
+
+func (c client) send(want int, method, path string, body any) obj {
+	c.t.Helper()
+	res := c.do(method, path, body)
+	out := obj{}
 	json.NewDecoder(res.Body).Decode(&out)
 	if res.StatusCode != want {
 		c.t.Fatalf("%s = %d %v, want %d", path, res.StatusCode, out, want)
@@ -55,28 +61,40 @@ func TestMatchOverHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(New(match.NewHub(), looks, []byte("test")))
+	players, db := storetest.NewURL(t)
+	srv := httptest.NewServer(New(match.NewHub(players.Record, looks.Default), looks, players, []byte("test")))
 	defer srv.Close()
 	guest := func() client {
 		c := client{t: t, base: srv.URL}
-		c.token = c.call(200, "/v1/guests", nil)["token"]
+		c.token = c.call(200, "/v1/guests", nil)["token"].(string)
 		return c
 	}
 	ann, bob := guest(), guest()
 
 	forged := ann
 	forged.token = strings.Replace(ann.token, ".", "x.", 1)
-	forged.call(401, "/v1/rooms", obj{"name": "X"})
-	ann.call(422, "/v1/rooms", obj{"name": "  "})
-	ann.call(422, "/v1/rooms", obj{"name": "Ann", "loadout": obj{"hat": "crown"}})
-	ann.call(422, "/v1/rooms", obj{"name": "Ann", "bot": "god"})
+	forged.send(401, "GET", "/v1/me", nil)
+	ann.send(422, "PUT", "/v1/me", obj{"name": "  "})
+	ann.send(422, "PUT", "/v1/me", obj{"name": "Ann", "loadout": obj{"hat": "crown"}})
+	ann.call(422, "/v1/rooms", obj{"mode": "bot", "bot": "god"})
+	ann.call(422, "/v1/rooms", obj{"mode": "chess"})
 	ann.call(400, "/v1/rooms", "junk")
+	if me := bob.send(200, "PUT", "/v1/me", obj{"name": " Bob "}); me["name"] != "Bob" || me["rank"].(obj)["league"] != "bronze" {
+		t.Fatalf("profile %v", me)
+	}
+	if me := ann.send(200, "PUT", "/v1/me", obj{"name": "Ann", "loadout": obj{"hat": "straw"}}); me["loadout"].(obj)["hat"] != "straw" {
+		t.Fatalf("profile %v", me)
+	}
+	storetest.Exec(t, db, `INSERT INTO player_items (player_id, slot, item_id) SELECT id, 'hat', 'crown' FROM players WHERE name = 'Ann'`)
+	if me := ann.send(200, "GET", "/v1/me", nil); len(me["owned"].([]any)) != 1 {
+		t.Fatalf("owned %v", me)
+	}
 
-	code := ann.call(200, "/v1/rooms", obj{"name": "Ann", "loadout": obj{"hat": "straw"}})["code"]
-	bob.call(404, "/v1/rooms/NOPE/join", obj{"name": "Bob"})
+	code := ann.call(200, "/v1/rooms", obj{"mode": "friend"})["code"].(string)
+	bob.call(404, "/v1/rooms/NOPE/join", nil)
 	bob.call(403, "/v1/rooms/"+code+"/moves", obj{"seq": 1, "to": 1})
-	bob.call(200, "/v1/rooms/"+strings.ToLower(code)+"/join", obj{"name": "Bob"})
-	if got := bob.call(409, "/v1/rooms", obj{"name": "Bob"}); got["room"] != code {
+	bob.call(200, "/v1/rooms/"+strings.ToLower(code)+"/join", nil)
+	if got := bob.call(409, "/v1/rooms", obj{"mode": "ranked"}); got["room"] != code {
 		t.Fatalf("busy reply %v", got)
 	}
 
@@ -102,6 +120,7 @@ func TestMatchOverHTTP(t *testing.T) {
 			if s.Result == nil || played == 0 {
 				t.Fatalf("round ended with %s", data)
 			}
+			bob.call(204, "/v1/rooms/"+code+"/leave", nil)
 			return // the first round is over; rounds are covered in package match
 		}
 		if s.MsLeft < 9000 {

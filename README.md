@@ -6,11 +6,13 @@
 
 ```sh
 cd server
+docker run -d --name ordek-db -p 5432:5432 -e POSTGRES_PASSWORD=ordek postgres:17
+export ORDEK_DATABASE_URL=postgres://postgres:ordek@localhost:5432/postgres
 ORDEK_SECRET=en-az-16-karakterlik-bir-sir go run ./cmd/api   # :8080
-go test -race ./...
+ORDEK_TEST_DATABASE_URL=$ORDEK_DATABASE_URL go test -race ./...   # adres verilmezse veritabanı testleri atlanır
 ```
 
-Canlıda `ORDEK_SECRET` rastgele ve gizli olmalı. Değişirse bütün misafirlerin anahtarı geçersiz olur.
+Canlıda `ORDEK_SECRET` rastgele ve gizli olmalı. Değişirse bütün oyuncuların anahtarı geçersiz olur.
 
 ## Uygulamayı çalıştırma
 
@@ -19,7 +21,10 @@ Godot 4.7 ile `app/project.godot` dosyasını aç ve F5'e bas. Komut satırında
 ```sh
 godot --headless --path app --import              # ilk açılışta bir kez
 godot --path app
+ORDEK_SERVER=http://localhost:8080 godot --path app   # kendi sunucunla
 godot --headless --path app -s tests/check.gd     # kurallar, botlar, kozmetik şartları
 godot --path app -s tools/bake.gd                 # modelleri yeniden üretir
 godot --headless --path app --export-debug Android build/noobducky.apk
 ```
+
+Uygulamanın bağlandığı adres `app/project.godot` içindeki `noobducky/server_url` ayarıdır. Boşken yalnızca bota karşı oynanır.

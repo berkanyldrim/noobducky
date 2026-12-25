@@ -1,0 +1,227 @@
+extends Node
+## The player's account and the live match on the server (autoload "Online").
+## Without a server the profile is kept on the phone and sent later.
+
+signal profile_changed
+signal snapshot(s: Dictionary) ## every state of the match being watched
+signal room_closed ## the watched match is gone
+
+const ACCOUNT := "user://account.json"
+const LEAGUES := {
+	"bronze": ["Bronz", Color("c98a4b")],
+	"silver": ["Gümüş", Color("9fb0bd")],
+	"gold": ["Altın", Color("f2b705")],
+	"platinum": ["Platin", Color("3fb8a9")],
+	"diamond": ["Elmas", Color("5b9df0")],
+}
+
+var url: String = OS.get_environment("ORDEK_SERVER") if OS.has_environment("ORDEK_SERVER") else ProjectSettings.get_setting("noobducky/server_url", "")
+var token := ""
+var profile := {"name": "Ördek", "loadout": {}, "owned": [], "rank": {"league": "bronze", "points": 0, "goal": 100}, "played": 0, "won": 0}
+var unsent := false ## the player changed the profile and the server does not know
+var connected := false ## the last call reached the server
+var room := "" ## the match being watched
+
+var _http := HTTPClient.new()
+var _step := 0 ## 0 waits to connect, 1 connects, 2 asks, 3 reads
+var _retry_at := 0
+var _buf := PackedByteArray()
+
+
+func _ready() -> void:
+	if OS.has_environment("ORDEK_FRESH"): # tests: two players on one machine
+		return
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(ACCOUNT)) if FileAccess.file_exists(ACCOUNT) else null
+	if saved is Dictionary:
+		token = saved.token
+		profile.merge(saved.profile, true)
+		unsent = saved.unsent
+
+
+func _save() -> void:
+	if OS.has_environment("ORDEK_FRESH"):
+		return
+	var f := FileAccess.open(ACCOUNT, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"token": token, "profile": profile, "unsent": unsent}))
+
+
+static func league_name(rank: Dictionary) -> String:
+	return LEAGUES[rank.league][0] if LEAGUES.has(rank.league) else rank.league
+
+
+static func league_color(rank: Dictionary) -> Color:
+	return LEAGUES[rank.league][1] if LEAGUES.has(rank.league) else Color.WHITE
+
+
+# ---- calls ----
+
+## status 0 means that the server was not reached.
+func ask(method: HTTPClient.Method, path: String, body: Variant = null) -> Dictionary:
+	if not url:
+		return {"status": 0, "body": {}}
+	var http := HTTPRequest.new()
+	http.timeout = 10
+	add_child(http)
+	var headers := PackedStringArray(["Content-Type: application/json", "Authorization: Bearer " + token])
+	var out := {"status": 0, "body": {}}
+	if http.request(url + path, headers, method, JSON.stringify(body) if body != null else "") == OK:
+		var res: Array = await http.request_completed
+		if res[0] == HTTPRequest.RESULT_SUCCESS:
+			out.status = res[1]
+			var parsed: Variant = JSON.parse_string(res[3].get_string_from_utf8()) if res[3].size() else null
+			if parsed is Dictionary:
+				out.body = parsed
+	http.queue_free()
+	connected = out.status != 0
+	return out
+
+
+## Brings the profile up to date, and makes an account the first time.
+## False when the server cannot be reached.
+func sync() -> bool:
+	if token.is_empty():
+		var made := await ask(HTTPClient.METHOD_POST, "/v1/guests")
+		if made.status != 200:
+			return false
+		token = made.body.token
+		_save()
+	var res: Dictionary
+	if unsent:
+		var sent := {"name": profile.name, "loadout": profile.loadout}
+		res = await ask(HTTPClient.METHOD_PUT, "/v1/me", sent)
+		if res.status == 422 or res.status == 200 and sent == {"name": profile.name, "loadout": profile.loadout}:
+			unsent = false # taken, or never will be
+	if res.get("status") != 200:
+		res = await ask(HTTPClient.METHOD_GET, "/v1/me")
+	if res.status == 401: # the server does not know this account
+		token = ""
+		_save()
+		return await sync()
+	if res.status != 200:
+		return false
+	if not unsent:
+		profile = res.body
+	_save()
+	profile_changed.emit()
+	return true
+
+
+func edit(called: String, loadout: Dictionary) -> void:
+	profile.name = called
+	profile.loadout = loadout
+	unsent = true
+	_save()
+	profile_changed.emit()
+	sync()
+
+
+## Opens or joins a room and watches it. Returns "" or what went wrong.
+func enter(path: String, body: Dictionary) -> String:
+	if not await sync():
+		return "offline"
+	var res := await ask(HTTPClient.METHOD_POST, path, body)
+	if res.status == 409 and res.body.get("error") == "in_match" and res.body.has("room"):
+		watch(res.body.room) # back to the match that is still on
+		return ""
+	if res.status != 200:
+		return res.body.get("error", "offline")
+	watch(res.body.code)
+	return ""
+
+
+func move(seq: int, to: int) -> bool:
+	return (await ask(HTTPClient.METHOD_POST, "/v1/rooms/%s/moves" % room, {"seq": seq, "to": to})).status == 204
+
+
+## Gives up the room, and the match when it has started.
+func leave() -> void:
+	if room:
+		var code := room
+		unwatch()
+		await ask(HTTPClient.METHOD_POST, "/v1/rooms/%s/leave" % code)
+
+
+# ---- the live match: server-sent events ----
+
+func watch(code: String) -> void:
+	unwatch()
+	room = code
+
+
+func unwatch() -> void:
+	room = ""
+	_http.close()
+	_step = 0
+	_retry_at = 0
+
+
+func _process(_dt: float) -> void:
+	if not room:
+		return
+	if _step == 0:
+		if Time.get_ticks_msec() >= _retry_at:
+			_connect()
+		return
+	_http.poll()
+	var status := _http.get_status()
+	match _step:
+		1:
+			if status == HTTPClient.STATUS_CONNECTED:
+				var path := "/v1/rooms/%s/stream" % room
+				_step = 2 if _http.request(HTTPClient.METHOD_GET, path, ["Authorization: Bearer " + token]) == OK else _again()
+			elif status != HTTPClient.STATUS_CONNECTING and status != HTTPClient.STATUS_RESOLVING:
+				_again()
+		2:
+			if status == HTTPClient.STATUS_BODY or status == HTTPClient.STATUS_CONNECTED:
+				if _http.get_response_code() in [401, 403, 404]:
+					unwatch()
+					room_closed.emit()
+				elif _http.get_response_code() != 200:
+					_again()
+				else:
+					_step = 3
+			elif status != HTTPClient.STATUS_REQUESTING:
+				_again()
+		3:
+			if status == HTTPClient.STATUS_BODY:
+				var chunk := _http.read_response_body_chunk()
+				while chunk.size():
+					_buf.append_array(chunk)
+					chunk = _http.read_response_body_chunk()
+				_read()
+			else:
+				_again()
+
+
+func _connect() -> void:
+	var tls := url.begins_with("https://")
+	var host := url.get_slice("://", 1).get_slice("/", 0)
+	var port := int(host.get_slice(":", 1)) if ":" in host else -1
+	_buf.clear()
+	_step = 1
+	if _http.connect_to_host(host.get_slice(":", 0), port, TLSOptions.client() if tls else null) != OK:
+		_again()
+
+
+func _again() -> int:
+	_http.close()
+	_step = 0
+	_retry_at = Time.get_ticks_msec() + 1000
+	return 0
+
+
+## Takes every whole event; the newest state is enough.
+func _read() -> void:
+	var text := _buf.get_string_from_ascii() # only looks for line ends, so any encoding does
+	var end := text.rfind("\n\n")
+	if end < 0:
+		return
+	var events := _buf.slice(0, end).get_string_from_utf8().split("\n\n")
+	_buf = _buf.slice(end + 2)
+	for i in range(events.size() - 1, -1, -1):
+		if events[i].begins_with("data: "):
+			var s: Variant = JSON.parse_string(events[i].trim_prefix("data: "))
+			if s is Dictionary:
+				snapshot.emit(s)
+			return

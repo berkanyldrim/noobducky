@@ -188,6 +188,7 @@ func _float(leaf: Leaf, dt: float) -> void:
 		_go_down(leaf, dt)
 		return
 	n.show()
+	dt = minf(dt, .03) # a long frame would throw the spring out of control
 	leaf.speed += (-n.position.y * 120 - leaf.speed * 7) * dt
 	n.position.y += leaf.speed * dt
 	n.scale = Vector3.ONE * lerpf(n.scale.x, 1, minf(1, dt * 4))

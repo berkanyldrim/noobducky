@@ -5,7 +5,7 @@ Turn-based 1v1 duck duel. Decisions: `docs/DESIGN.md` (source of truth, Turkish)
 
 ## Commands
 
-- `cd server && go vet ./... && go test -race ./...`
+- `cd server && go vet ./... && go test -race ./...`; set `ORDEK_TEST_DATABASE_URL` (PostgreSQL) or the `api` and `store` tests are skipped
 - `godot --headless --path app --import`, then `godot --headless --path app -s tests/check.gd` (Godot 4.7)
 - `godot --path app -s tools/bake.gd` rebuilds the models; it needs a display (`xvfb-run` will do)
 

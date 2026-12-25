@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=11 format=3]
+[gd_resource type="Theme" format=3]
 
 [ext_resource type="FontFile" path="res://fonts/Baloo2.ttf" id="font"]
 
@@ -91,6 +91,88 @@ shadow_offset = Vector2(0, 4)
 
 [sub_resource type="StyleBoxEmpty" id="none"]
 
+[sub_resource type="StyleBoxFlat" id="paper"]
+bg_color = Color(1, 0.992, 0.949, 1)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+shadow_color = Color(0.847, 0.788, 0.553, 1)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="sheet"]
+bg_color = Color(1, 0.992, 0.949, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+content_margin_left = 14.0
+content_margin_top = 14.0
+content_margin_right = 14.0
+content_margin_bottom = 14.0
+shadow_color = Color(0.847, 0.788, 0.553, 1)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="note"]
+bg_color = Color(0.059, 0.353, 0.388, 0.95)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="field"]
+bg_color = Color(0.93, 0.9, 0.79, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="chip"]
+bg_color = Color(0.93, 0.9, 0.79, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+content_margin_left = 13.0
+content_margin_top = 4.0
+content_margin_right = 13.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="chip_on"]
+bg_color = Color(1, 0.808, 0.18, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+content_margin_left = 13.0
+content_margin_top = 4.0
+content_margin_right = 13.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="track"]
+bg_color = Color(0.86, 0.83, 0.72, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="fill"]
+bg_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
 [resource]
 default_font = SubResource("bold")
 default_font_size = 17
@@ -127,3 +209,50 @@ Tab/styles/normal = SubResource("none")
 Tab/styles/hover = SubResource("none")
 Tab/styles/pressed = SubResource("tab")
 Tab/styles/hover_pressed = SubResource("tab")
+Paper/base_type = &"Button"
+Paper/colors/font_color = Color(0.071, 0.267, 0.294, 1)
+Paper/colors/font_hover_color = Color(0.071, 0.267, 0.294, 1)
+Paper/colors/font_pressed_color = Color(0.071, 0.267, 0.294, 1)
+Paper/colors/font_focus_color = Color(0.071, 0.267, 0.294, 1)
+Paper/colors/font_hover_pressed_color = Color(0.071, 0.267, 0.294, 1)
+Paper/font_sizes/font_size = 18
+Paper/styles/normal = SubResource("paper")
+Paper/styles/hover = SubResource("paper")
+Paper/styles/pressed = SubResource("paper")
+Paper/styles/hover_pressed = SubResource("paper")
+Plain/base_type = &"Button"
+Plain/colors/font_color = Color(0.071, 0.267, 0.294, 1)
+Plain/colors/font_hover_color = Color(0.071, 0.267, 0.294, 1)
+Plain/colors/font_pressed_color = Color(0.071, 0.267, 0.294, 1)
+Plain/colors/font_focus_color = Color(0.071, 0.267, 0.294, 1)
+Plain/colors/font_hover_pressed_color = Color(0.071, 0.267, 0.294, 1)
+Plain/font_sizes/font_size = 17
+Plain/styles/normal = SubResource("none")
+Plain/styles/hover = SubResource("none")
+Plain/styles/pressed = SubResource("none")
+Plain/styles/hover_pressed = SubResource("none")
+Chip/base_type = &"Button"
+Chip/colors/font_color = Color(0.071, 0.267, 0.294, 1)
+Chip/colors/font_hover_color = Color(0.071, 0.267, 0.294, 1)
+Chip/colors/font_pressed_color = Color(0.071, 0.267, 0.294, 1)
+Chip/colors/font_focus_color = Color(0.071, 0.267, 0.294, 1)
+Chip/colors/font_hover_pressed_color = Color(0.071, 0.267, 0.294, 1)
+Chip/font_sizes/font_size = 16
+Chip/styles/normal = SubResource("chip")
+Chip/styles/hover = SubResource("chip")
+Chip/styles/pressed = SubResource("chip_on")
+Chip/styles/hover_pressed = SubResource("chip_on")
+Sheet/base_type = &"PanelContainer"
+Sheet/styles/panel = SubResource("sheet")
+Note/base_type = &"Label"
+Note/colors/font_color = Color(1, 1, 1, 1)
+Note/styles/normal = SubResource("note")
+LineEdit/colors/font_color = Color(0.071, 0.267, 0.294, 1)
+LineEdit/colors/font_placeholder_color = Color(0.071, 0.267, 0.294, 0.6)
+LineEdit/colors/caret_color = Color(0.071, 0.267, 0.294, 1)
+LineEdit/font_sizes/font_size = 19
+LineEdit/styles/normal = SubResource("field")
+LineEdit/styles/focus = SubResource("none")
+ProgressBar/styles/background = SubResource("track")
+ProgressBar/styles/fill = SubResource("fill")
+Label/constants/line_spacing = -7

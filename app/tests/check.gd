@@ -33,6 +33,8 @@ func rules() -> void:
 	check(not d.play(14), "a sunk leaf is illegal")
 	check(d.play(15) and d.reason == "cup" and d.winner == 1, "landing on the rival wins")
 	check(not d.play(9), "nothing after the end")
+	d = Duel.from_server([0.0, 5.0, 14.0], [15, 16] as Array[int], 1)
+	check(d.turn == 1 and d.is_sunk(14) and not d.is_sunk(1) and d.moves(1).has(15), "takes over the server's round")
 	d = Duel.new()
 	d.pos = [14, 1]
 	for c in Duel.reach[1]:

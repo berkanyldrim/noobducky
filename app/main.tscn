@@ -1,8 +1,9 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="main"]
 [ext_resource type="Script" path="res://pond.gd" id="pond"]
 [ext_resource type="PackedScene" path="res://face.tscn" id="face"]
+[ext_resource type="PackedScene" path="res://menu.tscn" id="menu"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="water"]
 [ext_resource type="PackedScene" path="res://models/garden.scn" id="garden"]
 
@@ -84,7 +85,17 @@ offset_right = 183.0
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="Title" type="Label" parent="Panels/Top"]
+[node name="Bar" type="HBoxContainer" parent="Panels/Top"]
+
+[node name="Back" type="Button" parent="Panels/Top/Bar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 44)
+theme_type_variation = &"Paper"
+accessibility_name = "Menüye dön"
+text = "‹"
+
+[node name="Title" type="Label" parent="Panels/Top/Bar"]
+size_flags_horizontal = 3
 theme_type_variation = &"Heavy"
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(1, 1, 1, 1)
@@ -93,6 +104,10 @@ theme_override_constants/shadow_offset_x = 0
 theme_override_constants/shadow_offset_y = 3
 theme_override_font_sizes/font_size = 32
 text = "Noob Ducky"
+
+[node name="Balance" type="Control" parent="Panels/Top/Bar"]
+custom_minimum_size = Vector2(48, 0)
+mouse_filter = 2
 
 [node name="Card" type="PanelContainer" parent="Panels/Top"]
 theme_type_variation = &"Card"
@@ -215,6 +230,7 @@ custom_minimum_size = Vector2(0, 50)
 text = "Sonraki raunt"
 
 [node name="Picker" type="PanelContainer" parent="Panels/Low"]
+unique_name_in_owner = true
 theme_type_variation = &"Dark"
 
 [node name="Levels" type="HBoxContainer" parent="Panels/Low/Picker"]
@@ -266,3 +282,8 @@ theme_override_constants/shadow_offset_y = 8
 theme_override_constants/shadow_outline_size = 14
 theme_override_font_sizes/font_size = 96
 text = "CUP!"
+
+[node name="Screens" type="CanvasLayer" parent="."]
+
+[node name="Menu" parent="Screens" instance=ExtResource("menu")]
+unique_name_in_owner = true
