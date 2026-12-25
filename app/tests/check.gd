@@ -164,7 +164,7 @@ func looks() -> void:
 			check(model.find_child(socket) is Node3D, item.id + " needs " + socket)
 		check(model.find_child("comb") is Node3D, item.id + " needs a comb")
 		var player: AnimationPlayer = model.find_child("AnimationPlayer")
-		for a in ["idle", "hop", "fly", "land", "fall", "wet", "win", "sad"]:
+		for a in ["idle", "walk", "hop", "fly", "land", "fall", "wet", "win", "sad"]:
 			check(player and player.has_animation(a), item.id + " needs animation " + a)
 		var names := {}
 		for m: MeshInstance3D in model.find_children("*", "MeshInstance3D"):

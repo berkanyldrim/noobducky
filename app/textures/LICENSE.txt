@@ -1,0 +1,18 @@
+All from Poly Haven, CC0 (https://polyhaven.com/license): free for commercial use, no credit asked.
+Made smaller and partly grey by tools/assets.py. The same goes for the shapes in tools/props.
+
+wood: https://polyhaven.com/a/hinoki_planks
+paint: https://polyhaven.com/a/green_rough_planks
+plank: https://polyhaven.com/a/brown_planks_03
+shingles: https://polyhaven.com/a/roof_slates_02
+grass: https://polyhaven.com/a/leafy_grass
+bark: https://polyhaven.com/a/bark_brown_02
+straw: https://polyhaven.com/a/thatch_roof_angled
+barrel: https://polyhaven.com/a/wine_barrel_01
+bucket: https://polyhaven.com/a/wooden_bucket_02
+basket: https://polyhaven.com/a/wicker_basket_01
+can: https://polyhaven.com/a/watering_can_metal_01
+crate: https://polyhaven.com/a/wooden_crate_02
+stump: https://polyhaven.com/a/tree_stump_01
+ladder: https://polyhaven.com/a/wooden_ladder
+apple: https://polyhaven.com/a/food_apple_01

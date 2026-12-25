@@ -12,6 +12,7 @@ var facing := 0.0 ## the yaw it turns towards
 var _anim: AnimationPlayer
 var _stars: Node3D
 var _splash: PackedScene
+var _tone := Color.WHITE ## of its feathers
 var _path: Tween
 var _hat: Node3D ## null without one
 var _comb: Node3D
@@ -61,6 +62,7 @@ func wear(loadout: Dictionary) -> void:
 	_splash = load(scene_path("splash", on.splash))
 	for item in catalog().items:
 		if item.slot == "color" and item.id == on.color:
+			_tone = Color(item.body)
 			_paint(model, {"body": Color(item.body), "wing": Color(item.wing)})
 	stand(position - Vector3.UP * REST) # stays where it is
 
@@ -159,3 +161,11 @@ func _clean() -> void:
 
 func new_splash() -> CPUParticles3D:
 	return _splash.instantiate()
+
+
+## Feathers that come loose and drift down.
+func new_plumes(amount := 7) -> CPUParticles3D:
+	var p: CPUParticles3D = preload("res://models/plumes.scn").instantiate()
+	p.amount = amount
+	p.color = _tone
+	return p

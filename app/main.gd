@@ -377,24 +377,31 @@ func play(to: int) -> void:
 	var a := Board.at(from)
 	var b := Board.at(to)
 	var fly := Duel.is_fly(from, to)
-	var time := .85 if fly else .42
+	var walk := not fly and duel.reason != "hit" # it jumps on a rival
+	var time := .85 if fly else .62 if walk else .42
+	var leaves := time * .6 if walk else .18 # when it is off the tile, after the crouch
 	chicken.facing = atan2(b.x - a.x, b.z - a.z)
-	chicken.act("fly" if fly else "hop")
+	chicken.act("fly" if fly else "walk" if walk else "hop")
 	Sound.play("fly" if fly else "cluck%d" % randi_range(1, 3), .08)
-	chicken.travel(b, .12, time, 1.55 if fly else .45)
+	chicken.travel(b, .12, time, 1.55 if fly else 0.0 if walk else .45)
 	if not await wait(.12, id):
 		return
-	board.push(from, -1.6)
-	if not await wait(.18, id):
+	board.push(from, -.5 if walk else -1.6)
+	if fly:
+		board.burst(chicken.new_plumes(), a + Vector3.UP * .5)
+	if not await wait(leaves, id):
 		return
 	board.lay(from)
 	Sound.play("lay", .06)
-	board.shock(a, .5)
-	if not await wait(time - .18, id):
+	board.shock(a, .2 if walk else .5)
+	if not await wait(time - leaves, id):
 		return
-	chicken.act("land")
-	board.push(to, -2.6 if fly else -1.5)
-	board.shock(b, 1.0 if fly else .6)
+	if walk:
+		chicken.calm()
+	else:
+		chicken.act("land")
+	board.push(to, -2.6 if fly else -.6 if walk else -1.5)
+	board.shock(b, 1.0 if fly else .25 if walk else .6)
 	board.wave(b, 1.0 if fly else .5)
 	Sound.play("land" if fly else "step", .08)
 	if fly:
@@ -464,6 +471,7 @@ func knock_off(chicken: Chicken, from: Vector3, push: Vector3, id: int) -> bool:
 	var side := Vector3(clampf(from.x + signf(push.x) * .7, -2.6, 2.6), Board.GROUND, 3.95 if from.z > -1 else -3.95)
 	chicken.act("fall")
 	chicken.travel(side, 0, .95, 2)
+	board.burst(chicken.new_plumes(18), from + Vector3.UP * .6)
 	pop_hit()
 	Sound.play("hit")
 	Input.vibrate_handheld(60)
@@ -674,8 +682,8 @@ func keep_up(dt: float) -> void:
 		_slow += 1
 		match _slow:
 			1:
+				$Air.environment.ssao_enabled = false
 				$Air.environment.glow_enabled = false
-				$Air.environment.adjustment_enabled = true # keeps the pass that glow used; the picture is too bright without it
 				$Shafts.hide()
 				$Motes.hide()
 			2:

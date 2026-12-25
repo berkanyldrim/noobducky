@@ -85,7 +85,7 @@ Tavuk tek parça model değildir, yuvalardan oluşur:
 - **Her tavuk modelinin uyması gereken şartlar:**
   - Bağlantı noktaları: `socket_hat`, `socket_neck`. İbik `comb` adlı parçadır, şapka takılınca gizlenir.
   - Malzeme adları: `body`, `wing` (renk bunlara uygulanır).
-  - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`. `wet` tahtadan düştükten sonraki halidir: tavuk baş aşağı, ayakları yukarıda; `fall` bu duruşta biter.
+  - Animasyon adları: `idle`, `walk` (1 kare yürüme), `hop` (yandaki rakibin üstüne atlama), `fly`, `land`, `fall`, `wet`, `win`, `sad`. `wet` tahtadan düştükten sonraki halidir: tavuk baş aşağı, ayakları yukarıda; `fall` bu duruşta biter.
   - Bu şartları `app/tests/check.gd` denetler.
 - Uygulamada her eşya bir sahnedir: `app/cosmetics/<yuva>/<id>.scn`. Renk yalnızca listedeki iki değerdir.
 - **VS arka planı** bir gölgelendiricidir: `app/cosmetics/versus/<id>.gdshader`. Listedeki `ink`, üstündeki yazının rengidir. 2'si herkesindir (Güneş Işınları, Su Halkaları), 4'ü satılıktır. Bota karşı maçtan önce de 3 saniye görünür; mağazada ve profilde dokununca tam ekran açılır.
@@ -109,15 +109,17 @@ Uygulama Compatibility (OpenGL) ile çizer. [Godot'nun listesine](https://github
 
 | Başlık | Nasıl yapıldı |
 |---|---|
-| Texture | 256 piksellik dokular `app/tools/bake.gd` içinde üretilir: taş, ahşap, çatı, tüy, çim |
-| Shadow | Tek güneş gölgesi; çalı ve otların dibi köşe renkleriyle koyulaşır |
-| Normal map | Taş, ahşap, çatı, tüy |
+| Texture | Ahşap, boyalı tahta, çatı, çim, ağaç kabuğu ve saman gerçek yüzey fotoğraflarından gelir (`app/textures`); taş ve tüy `app/tools/bake.gd` içinde üretilir |
+| Shadow | Tek güneş gölgesi ve SSAO; çalı, ot ve tüylerin dibi köşe renkleriyle, eşyaların altındaki çim `ground.res` ile koyulaşır |
+| Normal map | Bütün bu yüzeyler |
 | Subsurface scattering | Yerine `backlight` ve kenar ışığı: yaprak, tüy, kumaş |
 | Planar reflection, water caustics | Su kalkınca ikisi de kaldırıldı |
 | Volumetric fog | Yerine saydam ışık huzmeleri (`shafts.gdshader`) ve uzaklık sisi |
 | Emissive bloom | `Environment` parlaması; 1'den parlak renkler parlar: kurbağanın atlayış yolu, fenerler |
 
-120 karenin ortalaması saniyede 40 karenin altında kalırsa `main.gd` sırayla parlamayla huzmeleri ve çözünürlüğü azaltır.
+120 karenin ortalaması saniyede 40 karenin altında kalırsa `main.gd` sırayla SSAO, parlama ve huzmeleri, sonra çözünürlüğü azaltır.
+
+**Hazır malzemeler** [Poly Haven](https://polyhaven.com/license)'dan gelir ve CC0'dır: ticari kullanım serbesttir, isim yazmak gerekmez. Listesi `app/textures/LICENSE.txt` içindedir; `app/tools/assets.py` indirir ve telefona göre küçültür. Fıçı, kova, sepet, sandık, sulama kabı, merdiven, kütük ve elma da oradandır (`app/tools/props`). Tavuk, boss'lar, kümes ve ağaçlar bizimdir: tavuğun tüyleri tek tek dizilir (`coat`, `cover`).
 
 ## İfadeler ve sohbet
 
