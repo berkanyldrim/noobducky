@@ -3,6 +3,7 @@ extends Node3D
 ## The water, its leaves and everything that only moves to look alive.
 
 const RIPPLES := 10
+const SINK_TIME := 1.1
 const SWIM := Color("ffffff")
 const FLY := Color("ffd21f")
 const HIT := Color("ff3b30")
@@ -21,6 +22,7 @@ class Leaf:
 	var node: MeshInstance3D
 	var speed := 0.0
 	var sunk := false
+	var going := 1.0 ## how far it has gone down, 0 to 1
 	var phase := randf() * 9
 
 
@@ -111,11 +113,16 @@ func reset(duel: Duel) -> void:
 	for cell in Duel.CELLS:
 		if _leaves[cell]:
 			_leaves[cell].sunk = duel.is_sunk(cell)
+			_leaves[cell].going = 1.0
 			_leaves[cell].speed = randf_range(.2, .6)
 
 
 func sink(cell: int) -> void:
 	_leaves[cell].sunk = true
+	_leaves[cell].going = 0.0
+	burst(preload("res://models/bubbles.scn").instantiate(), at(cell))
+	await get_tree().create_timer(SINK_TIME * .8).timeout
+	ripple(at(cell), .7)
 
 
 func push(cell: int, speed: float) -> void:
@@ -174,13 +181,33 @@ func _process(dt: float) -> void:
 		_marks[i].get_child(0).scale = Vector3.ONE * (1 + .08 * sin(now * 5 + i * .6))
 
 
-## A spring keeps a leaf afloat; a sunk one goes down slowly and shrinks.
+## A spring keeps a leaf afloat.
 func _float(leaf: Leaf, dt: float) -> void:
 	var n := leaf.node
-	var goal := -.42 if leaf.sunk else 0.0
-	leaf.speed += ((goal - n.position.y) * (9 if leaf.sunk else 120) - leaf.speed * (4 if leaf.sunk else 7)) * dt
+	if leaf.sunk:
+		_go_down(leaf, dt)
+		return
+	n.show()
+	leaf.speed += (-n.position.y * 120 - leaf.speed * 7) * dt
 	n.position.y += leaf.speed * dt
-	n.scale = Vector3.ONE * lerpf(n.scale.x, .55 if leaf.sunk else 1.0, minf(1, dt * 4))
-	n.visible = n.position.y > -.3
-	n.rotation.x = .03 * sin(now * 1.3 + leaf.phase) + (n.position.y * .8 if leaf.sunk else leaf.speed * .05)
+	n.scale = Vector3.ONE * lerpf(n.scale.x, 1, minf(1, dt * 4))
+	n.rotation.x = .03 * sin(now * 1.3 + leaf.phase) + leaf.speed * .05
 	n.rotation.z = .03 * cos(now * 1.1 + leaf.phase)
+
+
+## Like a small ship: it shivers, tips up on its edge, then twists away under water.
+func _go_down(leaf: Leaf, dt: float) -> void:
+	var n := leaf.node
+	n.visible = leaf.going < 1
+	if not n.visible:
+		n.position.y = -.4 # where it comes up from in the next round
+		n.scale = Vector3.ONE * .5
+		return
+	leaf.going = minf(1, leaf.going + dt / SINK_TIME)
+	var tip := smoothstep(.1, .6, leaf.going)
+	var dive := smoothstep(.4, 1, leaf.going)
+	n.rotation.x = 1.15 * tip
+	n.rotation.z = .16 * sin(leaf.going * 38) * (1 - tip)
+	n.rotation.y += dt * 5 * dive
+	n.position.y = .16 * tip - .62 * dive
+	n.scale = Vector3.ONE * (1 - .35 * dive)

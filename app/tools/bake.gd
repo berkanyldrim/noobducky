@@ -5,6 +5,8 @@ extends SceneTree
 
 const HALF := 3.72 ## half the pond's width, as in water.gdshader
 const FPS := 30.0
+const UPSIDE_DOWN := 3 * PI ## a turn and a half, so that fall ends where wet begins
+const HIP := -.15 ## height of the classic duck's legs in its body
 
 var ball: Mesh
 
@@ -258,7 +260,10 @@ func bake_duck() -> void:
 		var side := "l" if s < 0 else "r"
 		var wing := group(body, "wing_" + side, Vector3(s * .31, .08, .06))
 		add(wing, wing_mesh, wing_mat, Vector3(s * .03, -.03, -.05), Vector3.ONE, Vector3(0, 0, s * .22))
-		add(body, foot_mesh, orange, Vector3(s * .13, -.27, .1), Vector3.ONE, Vector3.ZERO, "foot_" + side)
+		# Turns at the hip; the leg stays inside the body until a pose pushes it out.
+		var foot := group(body, "foot_" + side, Vector3(s * .13, HIP, .1))
+		add(foot, foot_mesh, orange, Vector3(0, -.12, 0))
+		add(foot, cylinder(.022, .022, .16, 10), orange, Vector3(0, -.05, 0))
 		var eye := group(head, "eye_" + side, Vector3(s * .155, .06, .243))
 		eye.rotation.y = s * .5
 		add(eye, ball, mat("15191f", .12), Vector3.ZERO, Vector3(.066, .09, .036))
@@ -280,7 +285,7 @@ func bake_duck() -> void:
 	lib.add_animation("hop", animate(.54, false, func(t: float) -> Dictionary:
 		var k := maxf(0, (t - .12) / .42)
 		return {"q": -.2 * sin(PI * t / .24) if t < .12 else lerpf(-.2, .16, minf(1, k * 4)), "tilt": Vector3(-.15 * cos(k * PI) if k else 0.0, 0, .14 * sin(k * TAU)),
-			"wing": .3 * sin(k * PI), "feet": .7 * sin(k * TAU * 1.5)}))
+			"wing": .3 * sin(k * PI), "kick": .7 * sin(k * TAU * 1.5)}))
 	lib.add_animation("fly", animate(.97, false, func(t: float) -> Dictionary:
 		var k := maxf(0, (t - .12) / .85)
 		var air := clampf((t - .1) * 10, 0, 1)
@@ -290,9 +295,10 @@ func bake_duck() -> void:
 		return {"q": -.3 * exp(-6 * t) * cos(14 * t), "wing": .5 * exp(-8 * t)}))
 	lib.add_animation("fall", animate(.95, false, func(t: float) -> Dictionary:
 		var k := t / .95
-		return {"tilt": Vector3(-k * TAU, 0, k * 2.4), "wing": .95 + .75 * sin(t * 34), "jaw": .35 + .25 * sin(t * 18), "eye": 1.25, "feet": .9}))
+		return {"tilt": Vector3(-k * UPSIDE_DOWN, 0, .5 * sin(k * PI)), "wing": .95 + .75 * sin(t * 34), "jaw": .35 + .25 * sin(t * 18), "eye": 1.25, "feet": .9 * (1 - k), "legs": k}))
 	lib.add_animation("wet", animate(2, true, func(t: float) -> Dictionary:
-		return {"y": -.23 + .045 * sin(TAU * t), "tilt": Vector3(0, 0, .12 * sin(TAU * t / 2)), "eye": .35, "hat": .1 + .03 * sin(TAU * t), "wing": .25}))
+		return {"y": -.45 + .035 * sin(TAU * t), "tilt": Vector3(-UPSIDE_DOWN + .08 * sin(TAU * t / 2), 0, .12 * cos(TAU * t / 2)),
+			"wing": 1.1 + .2 * sin(TAU * t * 2), "legs": 1.0, "kick": .5 * sin(TAU * t * 2)}))
 	lib.add_animation("win", animate(1.2, true, func(t: float) -> Dictionary:
 		return {"y": .27 * absf(sin(TAU * t / 1.2)), "q": .12 * absf(sin(TAU * t / 1.2)) - .05, "wing": .8 + .6 * sin(TAU * t * 5), "jaw": .35 + .25 * sin(TAU * t * 2.5), "feet": .6}))
 	lib.add_animation("sad", animate(4, true, func(t: float) -> Dictionary:
@@ -300,7 +306,7 @@ func bake_duck() -> void:
 	save_scene(root, "cosmetics/duck/classic")
 
 
-## q is squash and stretch; the rest names a part and how far it has moved.
+## legs (0 to 1) pushes the feet out and makes them big, kick swings them in turn, q is squash and stretch; the rest names a part and how far it has moved.
 func animate(length: float, loop: bool, pose: Callable) -> Animation:
 	var a := Animation.new()
 	a.length = length
@@ -309,13 +315,15 @@ func animate(length: float, loop: bool, pose: Callable) -> Animation:
 	var steps := roundi(length * FPS)
 	for i in steps + 1:
 		var t := length * i / steps
-		var p := {"q": 0.0, "y": 0.0, "tilt": Vector3.ZERO, "head": Vector3(-.2, 0, 0), "wing": 0.0, "eye": 1.0, "jaw": 0.0, "feet": 0.0, "hat": 0.0}
+		var p := {"q": 0.0, "y": 0.0, "tilt": Vector3.ZERO, "head": Vector3(-.2, 0, 0), "wing": 0.0, "eye": 1.0, "jaw": 0.0, "feet": 0.0, "legs": 0.0, "kick": 0.0}
 		p.merge(pose.call(t), true)
 		var values := {
 			"body:position": Vector3(0, .29 + p.y, 0), "body:rotation": p.tilt, "body:scale": Vector3(1 - p.q / 2, 1 + p.q, 1 - p.q / 2),
-			"body/head:rotation": p.head, "body/head/jaw:rotation": Vector3(p.jaw, 0, 0), "body/head/socket_hat:position": Vector3(0, .24 + p.hat, 0),
+			"body/head:rotation": p.head, "body/head/jaw:rotation": Vector3(p.jaw, 0, 0),
 			"body/wing_l:rotation": Vector3(0, 0, -p.wing), "body/wing_r:rotation": Vector3(0, 0, p.wing),
-			"body/foot_l:rotation": Vector3(p.feet, 0, 0), "body/foot_r:rotation": Vector3(p.feet if loop else -p.feet, 0, 0),
+			"body/foot_l:rotation": Vector3(p.feet + p.kick, 0, 0), "body/foot_r:rotation": Vector3(p.feet - p.kick, 0, 0),
+			"body/foot_l:position": Vector3(-.13, HIP - .2 * p.legs, .1), "body/foot_r:position": Vector3(.13, HIP - .2 * p.legs, .1),
+			"body/foot_l:scale": Vector3.ONE * (1 + .8 * p.legs), "body/foot_r:scale": Vector3.ONE * (1 + .8 * p.legs),
 			"body/head/eye_l:scale": Vector3(1, p.eye, 1), "body/head/eye_r:scale": Vector3(1, p.eye, 1),
 		}
 		for path in values:
@@ -386,9 +394,10 @@ func add_spin(root: Node3D, path: String, time: float) -> void:
 func bake_water() -> void:
 	drops("cosmetics/splash/water", 44, .1, 3.0, 5.2, 32)
 	drops("models/spray", 8, .04, 1.2, 2.0, 60)
+	drops("models/bubbles", 14, .05, .5, 1.1, 25, .55)
 
 
-func drops(path: String, amount: int, size: float, slow: float, fast: float, spread: float) -> void:
+func drops(path: String, amount: int, size: float, slow: float, fast: float, spread: float, spacing := 0.0) -> void:
 	var p := CPUParticles3D.new()
 	p.name = path.get_file()
 	var drop := sphere(size, 10, 6)
@@ -398,12 +407,15 @@ func drops(path: String, amount: int, size: float, slow: float, fast: float, spr
 	p.one_shot = true
 	p.amount = amount
 	p.lifetime = 1.2
-	p.explosiveness = 1
+	p.explosiveness = 1 - spacing
+	if spacing: # they come up one by one, from all over where a leaf was
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = .3
 	p.direction = Vector3.UP
 	p.spread = spread
 	p.initial_velocity_min = slow
 	p.initial_velocity_max = fast
-	p.gravity = Vector3(0, -9, 0)
+	p.gravity = Vector3(0, -3 if spacing else -9, 0)
 	p.scale_amount_min = .4
 	var shrink := Curve.new()
 	shrink.add_point(Vector2(0, 1))

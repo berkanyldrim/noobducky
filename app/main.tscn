@@ -1,7 +1,8 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="main"]
 [ext_resource type="Script" path="res://pond.gd" id="pond"]
+[ext_resource type="PackedScene" path="res://face.tscn" id="face"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="water"]
 [ext_resource type="PackedScene" path="res://models/garden.scn" id="garden"]
 
@@ -103,15 +104,22 @@ unique_name_in_owner = true
 size_flags_horizontal = 3
 theme_type_variation = &"Seat"
 
-[node name="Box" type="VBoxContainer" parent="Panels/Top/Card/Row/Me"]
+[node name="Row" type="HBoxContainer" parent="Panels/Top/Card/Row/Me"]
+theme_override_constants/separation = 7
+
+[node name="MyFace" parent="Panels/Top/Card/Row/Me/Row" instance=ExtResource("face")]
+unique_name_in_owner = true
+
+[node name="Box" type="VBoxContainer" parent="Panels/Top/Card/Row/Me/Row"]
+size_flags_horizontal = 3
 theme_override_constants/separation = -10
 
-[node name="Name" type="Label" parent="Panels/Top/Card/Row/Me/Box"]
+[node name="Name" type="Label" parent="Panels/Top/Card/Row/Me/Row/Box"]
 horizontal_alignment = 0
 theme_override_font_sizes/font_size = 17
 text = "Sen"
 
-[node name="Moves" type="Label" parent="Panels/Top/Card/Row/Me/Box"]
+[node name="Moves" type="Label" parent="Panels/Top/Card/Row/Me/Row/Box"]
 horizontal_alignment = 0
 theme_override_font_sizes/font_size = 14
 text = ""
@@ -119,7 +127,7 @@ text = ""
 [node name="Score" type="Label" parent="Panels/Top/Card/Row"]
 unique_name_in_owner = true
 theme_type_variation = &"Heavy"
-custom_minimum_size = Vector2(84, 0)
+custom_minimum_size = Vector2(66, 0)
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 28
 text = "0 – 0"
@@ -129,18 +137,26 @@ unique_name_in_owner = true
 size_flags_horizontal = 3
 theme_type_variation = &"Seat"
 
-[node name="Box" type="VBoxContainer" parent="Panels/Top/Card/Row/Rival"]
+[node name="Row" type="HBoxContainer" parent="Panels/Top/Card/Row/Rival"]
+theme_override_constants/separation = 7
+
+[node name="Box" type="VBoxContainer" parent="Panels/Top/Card/Row/Rival/Row"]
+size_flags_horizontal = 3
 theme_override_constants/separation = -10
 
-[node name="Name" type="Label" parent="Panels/Top/Card/Row/Rival/Box"]
+[node name="Name" type="Label" parent="Panels/Top/Card/Row/Rival/Row/Box"]
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 17
 text = "Bot"
 
-[node name="Moves" type="Label" parent="Panels/Top/Card/Row/Rival/Box"]
+[node name="Moves" type="Label" parent="Panels/Top/Card/Row/Rival/Row/Box"]
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 14
 text = ""
+
+[node name="RivalFace" parent="Panels/Top/Card/Row/Rival/Row" instance=ExtResource("face")]
+unique_name_in_owner = true
+yaw = -0.3
 
 [node name="Low" type="VBoxContainer" parent="Panels"]
 unique_name_in_owner = true

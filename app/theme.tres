@@ -34,9 +34,9 @@ corner_radius_top_left = 16
 corner_radius_top_right = 16
 corner_radius_bottom_right = 16
 corner_radius_bottom_left = 16
-content_margin_left = 12.0
+content_margin_left = 8.0
 content_margin_top = 2.0
-content_margin_right = 12.0
+content_margin_right = 8.0
 content_margin_bottom = 2.0
 
 [sub_resource type="StyleBoxFlat" id="seat_on"]
@@ -45,9 +45,9 @@ corner_radius_top_left = 16
 corner_radius_top_right = 16
 corner_radius_bottom_right = 16
 corner_radius_bottom_left = 16
-content_margin_left = 12.0
+content_margin_left = 8.0
 content_margin_top = 2.0
-content_margin_right = 12.0
+content_margin_right = 8.0
 content_margin_bottom = 2.0
 
 [sub_resource type="StyleBoxFlat" id="dark"]

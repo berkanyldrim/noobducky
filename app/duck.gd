@@ -38,7 +38,8 @@ func wear(loadout: Dictionary) -> void:
 		if on[slot] != "none":
 			model.find_child("socket_" + slot).add_child(load(scene_path(slot, on[slot])).instantiate())
 	_stars = load("res://models/stars.scn").instantiate()
-	model.find_child("socket_hat").add_child(_stars)
+	_stars.position.y = .75
+	add_child(_stars)
 	_splash = load(scene_path("splash", on.splash))
 	for item in catalog().items:
 		if item.slot == "color" and item.id == on.color:
@@ -66,6 +67,7 @@ func stand(at: Vector3) -> void:
 		_path.kill()
 	position = at + Vector3.UP * REST
 	_stars.hide()
+	_anim.stop() # no blending: it may have been upside down
 	calm()
 
 
@@ -86,9 +88,13 @@ func travel(to: Vector3, wait: float, time: float, height: float) -> void:
 		position = from.lerp(to, k) + Vector3.UP * 4 * height * k * (1 - k), 0.0, 1.0, time).set_delay(wait)
 
 
+## In the water, head down: it plunges, then bobs up again.
 func soak() -> void:
 	_stars.show()
 	act("wet")
+	_path = create_tween()
+	_path.tween_property(self, "position:y", -.45, .16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	_path.tween_property(self, "position:y", REST, .9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
 
 
 func new_splash() -> CPUParticles3D:

@@ -34,7 +34,7 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 - **Her ördek modelinin uyması gereken şartlar:**
   - Bağlantı noktaları: `socket_hat`, `socket_neck`.
   - Malzeme adları: `body`, `wing` (renk bunlara uygulanır).
-  - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`.
+  - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`. `wet` sudaki halidir: ördek baş aşağı, ayakları yukarıda; `fall` bu duruşta biter.
   - Bu şartları `app/tests/check.gd` denetler.
 - Uygulamada her eşya bir sahnedir: `app/cosmetics/<yuva>/<id>.scn`. Renk yalnızca listedeki iki değerdir.
 - Şapkalar bir kez yapılır, bu şartlara uyan her ördeğe takılır. Büyük kafalı bir ördek için ölçek, bağlantı noktasında ayarlanır.
