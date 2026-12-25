@@ -1,9 +1,10 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://main.gd" id="main"]
 [ext_resource type="Script" path="res://pond.gd" id="pond"]
 [ext_resource type="PackedScene" path="res://face.tscn" id="face"]
 [ext_resource type="PackedScene" path="res://menu.tscn" id="menu"]
+[ext_resource type="PackedScene" path="res://versus.tscn" id="versus"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="water"]
 [ext_resource type="PackedScene" path="res://models/garden.scn" id="garden"]
 
@@ -286,4 +287,7 @@ text = "CUP!"
 [node name="Screens" type="CanvasLayer" parent="."]
 
 [node name="Menu" parent="Screens" instance=ExtResource("menu")]
+unique_name_in_owner = true
+
+[node name="Versus" parent="Screens" instance=ExtResource("versus")]
 unique_name_in_owner = true

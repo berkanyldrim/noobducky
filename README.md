@@ -8,11 +8,11 @@
 cd server
 docker run -d --name ordek-db -p 5432:5432 -e POSTGRES_PASSWORD=ordek postgres:17
 export ORDEK_DATABASE_URL=postgres://postgres:ordek@localhost:5432/postgres
-ORDEK_SECRET=en-az-16-karakterlik-bir-sir go run ./cmd/api   # :8080
+go run ./cmd/api   # :8080
 ORDEK_TEST_DATABASE_URL=$ORDEK_DATABASE_URL go test -race ./...   # adres verilmezse veritabanı testleri atlanır
 ```
 
-Canlıda `ORDEK_SECRET` rastgele ve gizli olmalı. Değişirse bütün oyuncuların anahtarı geçersiz olur.
+Maille kayıt ve şifre yenileme için bir posta sunucusu gerekir (`ORDEK_SMTP_ADDR`, `ORDEK_SMTP_FROM`, `ORDEK_SMTP_USER`, `ORDEK_SMTP_PASSWORD`). Google ve Apple girişi ile davet linklerinin ayarları `server/cmd/api/main.go` dosyasının başında yazar. Sunucu canlıda HTTPS sağlayan bir vekil sunucunun (Caddy gibi) arkasında çalışmalıdır.
 
 ## Uygulamayı çalıştırma
 
@@ -24,7 +24,7 @@ godot --path app
 ORDEK_SERVER=http://localhost:8080 godot --path app   # kendi sunucunla
 godot --headless --path app -s tests/check.gd     # kurallar, botlar, kozmetik şartları
 godot --path app -s tools/bake.gd                 # modelleri yeniden üretir
-godot --headless --path app --export-debug Android build/noobducky.apk
+godot --headless --path app --install-android-build-template --export-debug Android build/noobducky.apk
 ```
 
-Uygulamanın bağlandığı adres `app/project.godot` içindeki `noobducky/server_url` ayarıdır. Boşken yalnızca bota karşı oynanır.
+Uygulamanın bağlandığı adres `app/project.godot` içindeki `noobducky/server_url` ayarıdır. Boşken yalnızca bota karşı oynanır. Davet linklerinin adresi de budur; değişince Android sürümü yeniden çıkarılmalıdır.

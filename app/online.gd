@@ -7,6 +7,7 @@ signal snapshot(s: Dictionary) ## every state of the match being watched
 signal room_closed ## the watched match is gone
 
 const ACCOUNT := "user://account.json"
+const NOBODY := {"username": "", "name": "Ördek", "loadout": {}, "owned": [], "rank": {"league": "bronze", "points": 0, "goal": 100}, "played": 0, "won": 0, "place": 0}
 const LEAGUES := {
 	"bronze": ["Bronz", Color("c98a4b")],
 	"silver": ["Gümüş", Color("9fb0bd")],
@@ -16,12 +17,13 @@ const LEAGUES := {
 }
 
 var url: String = OS.get_environment("ORDEK_SERVER") if OS.has_environment("ORDEK_SERVER") else ProjectSettings.get_setting("noobducky/server_url", "")
-var token := ""
-var profile := {"name": "Ördek", "loadout": {}, "owned": [], "rank": {"league": "bronze", "points": 0, "goal": 100}, "played": 0, "won": 0}
+var token := "" ## of the session; empty when nobody is signed in
+var profile := NOBODY.duplicate(true)
 var unsent := false ## the player changed the profile and the server does not know
 var connected := false ## the last call reached the server
 var room := "" ## the match being watched
 
+var _opened := "" ## the last invite link taken
 var _http := HTTPClient.new()
 var _step := 0 ## 0 waits to connect, 1 connects, 2 asks, 3 reads
 var _retry_at := 0
@@ -77,15 +79,12 @@ func ask(method: HTTPClient.Method, path: String, body: Variant = null) -> Dicti
 	return out
 
 
-## Brings the profile up to date, and makes an account the first time.
-## False when the server cannot be reached.
+## Brings the profile up to date. False when nobody is signed in or the
+## server cannot be reached.
 func sync() -> bool:
-	if token.is_empty():
-		var made := await ask(HTTPClient.METHOD_POST, "/v1/guests")
-		if made.status != 200:
-			return false
-		token = made.body.token
-		_save()
+	if not token:
+		return false
+	var used := token
 	var res: Dictionary
 	if unsent:
 		var sent := {"name": profile.name, "loadout": profile.loadout}
@@ -94,10 +93,11 @@ func sync() -> bool:
 			unsent = false # taken, or never will be
 	if res.get("status") != 200:
 		res = await ask(HTTPClient.METHOD_GET, "/v1/me")
-	if res.status == 401: # the server does not know this account
-		token = ""
-		_save()
-		return await sync()
+	if used != token: # signed out or in again meanwhile
+		return false
+	if res.status == 401: # the session ended
+		_forget()
+		return false
 	if res.status != 200:
 		return false
 	if not unsent:
@@ -105,6 +105,69 @@ func sync() -> bool:
 	_save()
 	profile_changed.emit()
 	return true
+
+
+## Signs in with one of the /v1/auth calls. Returns "" or what went wrong.
+func sign_in(how: String, body: Dictionary) -> String:
+	var res := await ask(HTTPClient.METHOD_POST, "/v1/auth/" + how, body)
+	if res.status != 200:
+		return res.body.get("error", "offline")
+	token = res.body.token
+	if how == "register": # the new account keeps the look chosen before it
+		profile.name = body.name
+		unsent = true
+	else:
+		unsent = false
+	_save()
+	await sync()
+	return ""
+
+
+func send_code(email: String, purpose: String) -> String:
+	var res := await ask(HTTPClient.METHOD_POST, "/v1/auth/code", {"email": email, "purpose": purpose})
+	return "" if res.status == 204 else res.body.get("error", "offline")
+
+
+func sign_out() -> void:
+	ask(HTTPClient.METHOD_POST, "/v1/auth/logout")
+	_forget()
+
+
+func _forget() -> void:
+	token = ""
+	unsent = false
+	profile = NOBODY.duplicate(true)
+	_save()
+	profile_changed.emit()
+
+
+func leaderboard() -> Dictionary:
+	return await ask(HTTPClient.METHOD_GET, "/v1/leaderboard")
+
+
+# ---- invite links ----
+
+func invite_link(code: String) -> String:
+	return url + "/j/" + code
+
+
+## The room code in a link, or in what a friend typed. "" when there is none.
+static func room_in(text: String) -> String:
+	var code := text.strip_edges().get_file().to_upper()
+	return code if code.length() == 6 else ""
+
+
+## The room of the link that opened the app, once.
+func opened_with() -> String:
+	if not Engine.has_singleton("AndroidRuntime"):
+		return "" # shortcut: the iPhone needs a deep link plugin for this, add it with the iOS build
+	var intent: Variant = Engine.get_singleton("AndroidRuntime").getActivity().getIntent()
+	var link: Variant = intent.getDataString() if intent else null
+	if not link or link == _opened:
+		return ""
+	_opened = link
+	intent.setData(null) # or a restart from the recent apps would find it again
+	return room_in(link)
 
 
 func edit(called: String, loadout: Dictionary) -> void:
@@ -119,7 +182,7 @@ func edit(called: String, loadout: Dictionary) -> void:
 ## Opens or joins a room and watches it. Returns "" or what went wrong.
 func enter(path: String, body: Dictionary) -> String:
 	if not await sync():
-		return "offline"
+		return "offline" if token else "signed_out"
 	var res := await ask(HTTPClient.METHOD_POST, path, body)
 	if res.status == 409 and res.body.get("error") == "in_match" and res.body.has("room"):
 		watch(res.body.room) # back to the match that is still on

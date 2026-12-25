@@ -108,6 +108,9 @@ func TestReconnectAndBusy(t *testing.T) {
 		h := newHub()
 		r, old, _ := open(t, h)
 		<-old
+		if s := <-old; s.Phase != Playing { // after the countdown
+			t.Fatalf("%+v", s)
+		}
 		again, stop, err := r.Watch("a")
 		if err != nil {
 			t.Fatal(err)
@@ -206,6 +209,10 @@ func TestOnlineSeekGetsBot(t *testing.T) {
 		r, _ := h.Seek(Player{ID: "a"}, Online)
 		a, _, _ := r.Watch("a")
 		time.Sleep(seekWait + time.Millisecond)
+		if s := <-a; s.Phase != Starting || s.MsLeft != 0 || len(s.Players) != 2 || s.Round != 0 {
+			t.Fatalf("no countdown: %+v", s)
+		}
+		time.Sleep(startWait)
 		if s := <-a; s.Phase != Playing || s.Players[1].Bot == "" {
 			t.Fatalf("%+v", s)
 		}

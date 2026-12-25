@@ -3,15 +3,9 @@
 package api
 
 import (
-	"crypto/hmac"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
-	mrand "math/rand/v2"
 	"net/http"
 	"strings"
 	"time"
@@ -21,7 +15,9 @@ import (
 	"github.com/berkanyldrim/noobducky/server/internal/cosmetics"
 	"github.com/berkanyldrim/noobducky/server/internal/duel"
 	"github.com/berkanyldrim/noobducky/server/internal/league"
+	"github.com/berkanyldrim/noobducky/server/internal/mail"
 	"github.com/berkanyldrim/noobducky/server/internal/match"
+	"github.com/berkanyldrim/noobducky/server/internal/oidc"
 	"github.com/berkanyldrim/noobducky/server/internal/store"
 )
 
@@ -30,31 +26,47 @@ const (
 	writeLimit = 10 * time.Second
 	readLimit  = 10 * time.Second
 	maxName    = 16
+	topCount   = 100
 )
 
 type server struct {
+	Config
 	hub     *match.Hub
 	looks   *cosmetics.Catalog
 	players *store.Store
-	secret  []byte
+	limits
 }
 
-// New builds the handler. secret signs the guests' tokens: changing it signs
-// everyone out.
-func New(hub *match.Hub, looks *cosmetics.Catalog, players *store.Store, secret []byte) http.Handler {
-	s := &server{hub, looks, players, secret}
+// Config is what the server may do without.
+type Config struct {
+	Mail      mail.Sender         // nil: no sign-up by e-mail and no new passwords
+	Providers map[string]Verifier // by name, "google" and "apple"
+	Links     map[string]string   // files under /.well-known that tie invite links to the app
+}
+
+// New builds the handler.
+func New(hub *match.Hub, looks *cosmetics.Catalog, players *store.Store, c Config) http.Handler {
+	s := &server{c, hub, looks, players, newLimits()}
 	m := http.NewServeMux()
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	m.HandleFunc("GET /v1/cosmetics", func(w http.ResponseWriter, _ *http.Request) { reply(w, 200, s.looks.Raw) })
-	m.HandleFunc("POST /v1/guests", s.guest)
+	m.HandleFunc("POST /v1/auth/code", slow(s.send, s.code))
+	m.HandleFunc("POST /v1/auth/register", slow(s.enter, s.register))
+	m.HandleFunc("POST /v1/auth/reset", slow(s.enter, s.reset))
+	m.HandleFunc("POST /v1/auth/login", slow(s.enter, s.login))
+	m.HandleFunc("POST /v1/auth/with/{provider}", slow(s.enter, s.signIn))
+	m.HandleFunc("POST /v1/auth/logout", s.logout)
 	m.HandleFunc("GET /v1/me", s.player(s.me))
 	m.HandleFunc("PUT /v1/me", s.player(s.edit))
+	m.HandleFunc("GET /v1/leaderboard", s.player(s.leaderboard))
 	m.HandleFunc("POST /v1/rooms", s.player(s.open))
 	m.HandleFunc("POST /v1/rooms/{code}/join", s.player(s.join))
 	m.HandleFunc("POST /v1/rooms/{code}/moves", s.player(s.move))
 	m.HandleFunc("POST /v1/rooms/{code}/leave", s.player(s.leave))
 	m.HandleFunc("GET /v1/rooms/{code}/stream", s.player(s.stream))
-	return m
+	m.HandleFunc("GET /j/{code}", s.invite)
+	m.HandleFunc("GET /.well-known/{file}", s.link)
+	return slow(s.any, m.ServeHTTP)
 }
 
 type failure struct {
@@ -77,7 +89,8 @@ func fail(w http.ResponseWriter, err error, room *match.Room) {
 		{match.ErrNoRoom, 404, "no_room"}, {match.ErrNotHere, 403, "not_in_room"}, {match.ErrFull, 409, "room_full"},
 		{match.ErrBusy, 409, "in_match"}, {match.ErrStale, 409, "stale"}, {match.ErrIllegal, 422, "illegal_move"},
 		{match.ErrCrowd, 503, "server_full"}, {cosmetics.ErrLoadout, 422, "bad_loadout"},
-		{store.ErrNoPlayer, 401, "signed_out"},
+		{store.ErrNoPlayer, 401, "signed_out"}, {store.ErrCode, 422, "bad_code"}, {store.ErrUsername, 422, "bad_username"},
+		{store.ErrTaken, 409, "username_taken"}, {store.ErrSignUp, 404, "sign_up_needed"}, {oidc.ErrInvalid, 401, "bad_sign_in"},
 	} {
 		if errors.Is(err, c.err) {
 			f := failure{Error: c.code}
@@ -103,29 +116,11 @@ func read(w http.ResponseWriter, r *http.Request, v any) bool {
 
 /* ---- players ---- */
 
-func (s *server) sign(id string) string {
-	h := hmac.New(sha256.New, s.secret)
-	h.Write([]byte(id))
-	return id + "." + base64.RawURLEncoding.EncodeToString(h.Sum(nil))
-}
-
-// guest makes a new player.
-// shortcut: anyone can make any number of them, limit it per address at the proxy before release.
-func (s *server) guest(w http.ResponseWriter, r *http.Request) {
-	id := rand.Text()
-	if err := s.players.Create(r.Context(), id, fmt.Sprintf("Ördek %d", 1000+mrand.IntN(9000))); err != nil {
-		fail(w, err, nil)
-		return
-	}
-	reply(w, 200, map[string]string{"token": s.sign(id)})
-}
-
 func (s *server) player(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		id, _, _ := strings.Cut(token, ".")
-		if id == "" || !hmac.Equal([]byte(token), []byte(s.sign(id))) {
-			reply(w, 401, failure{Error: "signed_out"})
+		id, err := s.players.Session(r.Context(), bearer(r))
+		if err != nil {
+			fail(w, err, nil)
 			return
 		}
 		next(w, r, id)
@@ -133,12 +128,14 @@ func (s *server) player(next func(http.ResponseWriter, *http.Request, string)) h
 }
 
 type profile struct {
-	Name    string            `json:"name"`
-	Loadout cosmetics.Loadout `json:"loadout"`
-	Owned   []cosmetics.Ref   `json:"owned"` // beyond the starter items
-	Rank    league.Rank       `json:"rank"`
-	Played  int               `json:"played"`
-	Won     int               `json:"won"`
+	Username string            `json:"username"`
+	Name     string            `json:"name"`
+	Loadout  cosmetics.Loadout `json:"loadout"`
+	Owned    []cosmetics.Ref   `json:"owned"` // beyond the starter items
+	Rank     league.Rank       `json:"rank"`
+	Played   int               `json:"played"`
+	Won      int               `json:"won"`
+	Place    int               `json:"place"`
 }
 
 // load reads a player, dressed. An item that left the catalog must not lock
@@ -162,7 +159,13 @@ func (s *server) me(w http.ResponseWriter, r *http.Request, id string) {
 		fail(w, err, nil)
 		return
 	}
-	reply(w, 200, profile{p.Name, p.Loadout, p.Owned, p.Rank(), p.Played, p.Won})
+	reply(w, 200, profile{p.Username, p.Name, p.Loadout, p.Owned, p.Rank(), p.Played, p.Won, p.Place})
+}
+
+func cleanName(name string) (string, bool) {
+	name = strings.TrimSpace(name)
+	n := utf8.RuneCountInString(name)
+	return name, n > 0 && n <= maxName && !strings.ContainsFunc(name, func(c rune) bool { return !unicode.IsPrint(c) })
 }
 
 func (s *server) edit(w http.ResponseWriter, r *http.Request, id string) {
@@ -173,8 +176,8 @@ func (s *server) edit(w http.ResponseWriter, r *http.Request, id string) {
 	if !read(w, r, &q) {
 		return
 	}
-	name := strings.TrimSpace(q.Name)
-	if n := utf8.RuneCountInString(name); n == 0 || n > maxName || strings.ContainsFunc(name, func(c rune) bool { return !unicode.IsPrint(c) }) {
+	name, ok := cleanName(q.Name)
+	if !ok {
 		reply(w, 422, failure{Error: "bad_name"})
 		return
 	}
@@ -192,6 +195,29 @@ func (s *server) edit(w http.ResponseWriter, r *http.Request, id string) {
 	s.me(w, r, id)
 }
 
+// leaderboard lists the best players of the world.
+func (s *server) leaderboard(w http.ResponseWriter, r *http.Request, id string) {
+	type row struct {
+		Place    int               `json:"place"`
+		Username string            `json:"username"`
+		Name     string            `json:"name"`
+		Loadout  cosmetics.Loadout `json:"loadout"`
+		Rank     league.Rank       `json:"rank"`
+		Won      int               `json:"won"`
+		You      bool              `json:"you,omitempty"`
+	}
+	best, err := s.players.Top(r.Context(), topCount)
+	if err != nil {
+		fail(w, err, nil)
+		return
+	}
+	rows := make([]row, len(best))
+	for i, p := range best {
+		rows[i] = row{p.Place, p.Username, p.Name, p.Loadout, p.Rank(), p.Won, p.ID == id}
+	}
+	reply(w, 200, map[string]any{"players": rows})
+}
+
 /* ---- rooms ---- */
 
 func (s *server) seat(w http.ResponseWriter, r *http.Request, id string) (match.Player, bool) {
@@ -201,7 +227,7 @@ func (s *server) seat(w http.ResponseWriter, r *http.Request, id string) (match.
 		return match.Player{}, false
 	}
 	rank := p.Rank()
-	return match.Player{ID: id, Name: p.Name, Loadout: p.Loadout, Rank: &rank}, true
+	return match.Player{ID: id, Name: p.Username, Loadout: p.Loadout, Rank: &rank, Place: p.Place}, true
 }
 
 func (s *server) open(w http.ResponseWriter, r *http.Request, id string) {

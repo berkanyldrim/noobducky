@@ -31,6 +31,7 @@ var _still := false ## the phone asks for less motion
 @onready var top: Control = %Top
 @onready var low: Control = %Low
 @onready var menu: Menu = %Menu
+@onready var versus: Versus = %Versus
 
 
 func _ready() -> void:
@@ -77,6 +78,7 @@ func show_menu() -> void:
 	ducks[0].facing = 0
 	ducks[1].hide()
 	_you.hide()
+	versus.hide()
 	$Panels.hide()
 	menu.open()
 	fit()
@@ -147,6 +149,8 @@ func _on_next() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if versus.visible:
+			return # five seconds, and leaving would lose the match
 		if mode:
 			_on_back()
 		elif not menu.back():
@@ -184,12 +188,17 @@ func _on_snapshot(s: Dictionary) -> void:
 		menu.waiting(s)
 		return
 	turn_ends = Time.get_ticks_msec() + int(s.ms_left)
+	var players := in_seats(s.players)
 	if not online():
-		var players := in_seats(s.players)
 		shown_round = 0
 		sent_seq = 0
 		leaving_until = 0
 		enter_match(s.mode, [players[0].name, players[1].name], players.map(func(p: Dictionary) -> Dictionary: return p.loadout))
+		place(Duel.new()) # until the first round, which never comes if the rival leaves
+	if s.phase == "starting":
+		versus.open(players, s.mode == "ranked", int(s.ms_left))
+		return
+	versus.hide()
 	if not busy:
 		follow()
 
@@ -208,7 +217,7 @@ func follow() -> void:
 	elif last and not duel.reason and duel.turn == seat(last.seat) and duel.pos[duel.turn] == int(last.from) and duel.moves(duel.turn).has(int(last.to)):
 		play(int(last.to))
 		return
-	elif duel.pos != there.pos or duel.sunk != there.sunk:
+	elif s.round and (duel.pos != there.pos or duel.sunk != there.sunk):
 		place(there)
 	score.assign(in_seats(s.score))
 	if s.get("result") and not duel.reason:
@@ -419,7 +428,7 @@ func show_clock() -> void:
 
 
 func my_turn() -> bool:
-	return mode != "" and not busy and not duel.reason and duel.turn == 0
+	return mode != "" and not versus.visible and not busy and not duel.reason and duel.turn == 0
 
 
 func _unhandled_input(event: InputEvent) -> void:

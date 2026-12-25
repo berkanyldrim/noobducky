@@ -64,9 +64,14 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 
 | Çağrı | İş |
 |---|---|
-| `POST /v1/guests` | Yeni oyuncu açar, anahtarını verir |
+| `POST /v1/auth/code` | E-postaya kayıt (`signup`) ya da yeni şifre (`reset`) kodu yollar |
+| `POST /v1/auth/register`, `/login`, `/reset` | Kayıt, giriş, yeni şifre; oturum anahtarını verir |
+| `POST /v1/auth/with/{google,apple}` | Google ya da Apple kimlik belgesiyle giriş ve kayıt |
+| `POST /v1/auth/logout` | Oturumu kapatır |
 | `GET /v1/me` | Profil: isim, görünüm, sahip olunanlar, lig, maç sayıları |
 | `PUT /v1/me` | İsmi ve görünümü değiştirir |
+| `GET /v1/leaderboard` | Dünya sıralamasının ilk 100'ü |
+| `GET /j/{kod}` | Davet linkinin sayfası |
 | `GET /v1/cosmetics` | Kozmetik listesi |
 | `POST /v1/rooms` | `mode`: `friend` oda açar, `online` ve `ranked` rakip arar, `bot` sunucuda bot maçı başlatır |
 | `POST /v1/rooms/{kod}/join` | Arkadaşın odasına girer |
@@ -77,7 +82,10 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 ## Oyuncu ve ligler
 
 - Oyuncular PostgreSQL'de durur (`internal/store`), şema sunucu açılırken güncellenir.
-- Hesap telefondaki anahtardır. Uygulama silinirse hesap kaybolur; Google ve Apple ile bağlama sonra gelecek.
+- Bota karşı hesapsız oynanır. Online, arkadaş ve dereceli maç hesap ister.
+- Hesapta iki isim vardır: **kullanıcı adı** ördeğin adıdır, benzersizdir ve rakipler onu görür; **profil ismi** serbesttir.
+- Dünya sıralaması herkes için tektir: önce lig, sonra puan, sonra galibiyet. Eşitler aynı sırayı paylaşır.
+- İnsanlar arasındaki ve online bot maçı 5 saniyelik geri sayımla başlar; ekranda iki ördek, adları ve sıraları, dereceli maçta ligleri görünür.
 - Başlangıç eşyaları herkesindir. Satın alınanlar `player_items` tablosunda durur ve yalnızca sahibi giyebilir.
 - Ligler: Bronz, Gümüş, Altın, Platin, Elmas. Kurallar ve sayılar `internal/league` içinde:
   - Galibiyet +25, mağlubiyet -20 puan.
@@ -86,6 +94,16 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
   - Bronz'dan aşağısı yok, Elmas'ta puan sınırsız artar.
 - Dereceli maça bot girmez. Online'da 10 saniyede rakip çıkmazsa bot gelir, adı "Bot" yazar.
 - Eşleşme şimdilik lige bakmaz; oyuncu sayısı artınca yakın ligler eşleştirilecek.
+
+## Hesap güvenliği
+
+- E-postayla kayıtta önce adrese 8 haneli kod gider, hesap ancak kodla açılır. Doğrulanmamış adresle hesap yoktur.
+- Kod 30 dakika, 5 deneme ve tek kullanımlıktır; aynı adrese dakikada en çok bir, günde en çok beş kod gider.
+- Sunucu bir adresin kayıtlı olup olmadığını söylemez; bunu yalnızca adrese giden mail söyler.
+- Şifreler Argon2id ile, kodlar ve oturum anahtarları özet olarak saklanır. Oturum 60 gün kullanılmazsa kapanır.
+- Yeni şifre bütün oturumları kapatır ve sahibine mail gider.
+- Google ve Apple belgesinin imzası, kime verildiği, süresi ve tek seferlik sayısı (nonce) denetlenir. Doğrulanmış aynı adres var olan hesaba bağlanır.
+- Kayıt, giriş ve kod denemeleri IP başına, şifre denemeleri ayrıca hesap başına sınırlıdır (`internal/api/auth.go`).
 
 ## Uygulama
 
@@ -100,6 +118,8 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 2. Uygulama: ~~3D gölet, parçalı ördek, bota karşı maç~~; ardından gerçek telefonda reklam ve satın alma kontrolü
 3. ~~Uygulamada arkadaşla maç~~
 4. ~~Rastgele eşleşme, kalıcı hesap ve veritabanı, ligler~~
-5. Sunucunun yayına alınması, kozmetik mağazası, ödüllü reklam, ses, yayın
+5. ~~Hesaplar, davet linki, VS ekranı, dünya sıralaması~~
+6. Uygulamada Google ve Apple düğmeleri (mağaza hesaplarından kimlikler gerekir), iPhone'da davet linki, uygulama içinden hesap silme (mağazalar şart koşar)
+7. Sunucunun yayına alınması, kozmetik mağazası, ödüllü reklam, ses, yayın
 
 İlk sürümde yok: sohbet, klan, bölümler, boss, özel güçler.

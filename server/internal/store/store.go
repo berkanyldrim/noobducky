@@ -27,13 +27,15 @@ var migrations embed.FS
 type Store struct{ db *pgxpool.Pool }
 
 type Player struct {
-	ID      string
-	Name    string
-	Loadout cosmetics.Loadout
-	Owned   []cosmetics.Ref // beyond the starter items
+	ID       string
+	Username string // the duck's name
+	Name     string // the profile's
+	Loadout  cosmetics.Loadout
+	Owned    []cosmetics.Ref // beyond the starter items
 	league.Standing
 	Played int
 	Won    int
+	Place  int // among everybody, from 1; equals share it
 }
 
 // Open connects and brings the schema up to date.
@@ -66,23 +68,31 @@ func migrate(ctx context.Context, db *pgxpool.Pool) error {
 	return err
 }
 
-func (s *Store) Create(ctx context.Context, id, name string) error {
-	_, err := s.db.Exec(ctx, `INSERT INTO players (id, name) VALUES ($1, $2)`, id, name)
-	return err
-}
-
 func (s *Store) Player(ctx context.Context, id string) (Player, error) {
 	p := Player{ID: id}
 	err := s.db.QueryRow(ctx, `
-		SELECT name, loadout, league, points, played, won,
+		SELECT username, name, loadout, league, points, played, won,
+		       (SELECT count(*) + 1 FROM players b WHERE (b.league, b.points, b.won) > (p.league, p.points, p.won)),
 		       (SELECT coalesce(jsonb_agg(jsonb_build_object('slot', slot, 'id', item_id) ORDER BY acquired_at), '[]')
 		        FROM player_items WHERE player_id = p.id)
 		FROM players p WHERE id = $1`, id).
-		Scan(&p.Name, &p.Loadout, &p.League, &p.Points, &p.Played, &p.Won, &p.Owned)
+		Scan(&p.Username, &p.Name, &p.Loadout, &p.League, &p.Points, &p.Played, &p.Won, &p.Place, &p.Owned)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, ErrNoPlayer
 	}
 	return p, err
+}
+
+// Top lists the best n players who have played, best first.
+func (s *Store) Top(ctx context.Context, n int) ([]Player, error) {
+	rows, _ := s.db.Query(ctx, `
+		SELECT id, username, name, loadout, league, points, played, won, rank() OVER (ORDER BY league DESC, points DESC, won DESC)
+		FROM players WHERE played > 0
+		ORDER BY league DESC, points DESC, won DESC, created_at LIMIT $1`, n)
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (p Player, err error) {
+		err = row.Scan(&p.ID, &p.Username, &p.Name, &p.Loadout, &p.League, &p.Points, &p.Played, &p.Won, &p.Place)
+		return p, err
+	})
 }
 
 func (s *Store) Edit(ctx context.Context, id, name string, look cosmetics.Loadout) error {

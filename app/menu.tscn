@@ -122,6 +122,12 @@ custom_minimum_size = Vector2(0, 50)
 theme_type_variation = &"Paper"
 text = "Botla oyna"
 
+[node name="Top100" type="Button" parent="Sheets/Home"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+theme_type_variation = &"Paper"
+text = "Dünya sıralaması"
+
 [node name="ProfileSheet" type="PanelContainer" parent="Sheets"]
 unique_name_in_owner = true
 visible = false
@@ -130,12 +136,17 @@ theme_type_variation = &"Sheet"
 [node name="Box" type="VBoxContainer" parent="Sheets/ProfileSheet"]
 theme_override_constants/separation = 8
 
+[node name="Duck" type="Label" parent="Sheets/ProfileSheet/Box"]
+unique_name_in_owner = true
+theme_override_font_sizes/font_size = 17
+text = ""
+
 [node name="NameEdit" type="LineEdit" parent="Sheets/ProfileSheet/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)
 max_length = 16
-placeholder_text = "İsmin"
-accessibility_name = "İsmin"
+placeholder_text = "Profil ismin"
+accessibility_name = "Profil ismin"
 
 [node name="Ladder" type="HBoxContainer" parent="Sheets/ProfileSheet/Box"]
 
@@ -166,6 +177,12 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 50)
 text = "Tamam"
 
+[node name="Account" type="Button" parent="Sheets/ProfileSheet/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+theme_type_variation = &"Plain"
+text = ""
+
 [node name="FriendSheet" type="PanelContainer" parent="Sheets"]
 unique_name_in_owner = true
 visible = false
@@ -182,7 +199,7 @@ text = "Oda kur"
 [node name="Or" type="Label" parent="Sheets/FriendSheet/Box"]
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 15
-text = "ya da arkadaşının kodunu yaz"
+text = "ya da arkadaşının linkini yapıştır"
 
 [node name="Enter" type="HBoxContainer" parent="Sheets/FriendSheet/Box"]
 theme_override_constants/separation = 8
@@ -191,9 +208,8 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 50)
 size_flags_horizontal = 3
-max_length = 6
-placeholder_text = "Kod"
-accessibility_name = "Oda kodu"
+placeholder_text = "Link ya da kod"
+accessibility_name = "Oda linki ya da kodu"
 alignment = 1
 
 [node name="Join" type="Button" parent="Sheets/FriendSheet/Box/Enter"]
@@ -239,10 +255,135 @@ text = ""
 [node name="Copy" type="Button" parent="Sheets/WaitSheet/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 50)
-text = "Kodu kopyala"
+text = "Linki kopyala"
 
 [node name="Cancel" type="Button" parent="Sheets/WaitSheet/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)
 theme_type_variation = &"Plain"
 text = "Vazgeç"
+
+[node name="AccountSheet" type="PanelContainer" parent="Sheets"]
+unique_name_in_owner = true
+visible = false
+theme_type_variation = &"Sheet"
+
+[node name="Box" type="VBoxContainer" parent="Sheets/AccountSheet"]
+theme_override_constants/separation = 8
+
+[node name="AccountTitle" type="Label" parent="Sheets/AccountSheet/Box"]
+unique_name_in_owner = true
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 22
+text = ""
+
+[node name="AccountHint" type="Label" parent="Sheets/AccountSheet/Box"]
+unique_name_in_owner = true
+horizontal_alignment = 1
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 15
+text = ""
+
+[node name="Email" type="LineEdit" parent="Sheets/AccountSheet/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+placeholder_text = "E-posta"
+accessibility_name = "E-posta"
+max_length = 254
+virtual_keyboard_type = 5
+
+[node name="MailCode" type="LineEdit" parent="Sheets/AccountSheet/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+placeholder_text = "E-postadaki kod"
+accessibility_name = "E-postadaki kod"
+max_length = 12
+virtual_keyboard_type = 2
+
+[node name="Username" type="LineEdit" parent="Sheets/AccountSheet/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+placeholder_text = "Ördeğinin adı"
+accessibility_name = "Ördeğinin adı"
+max_length = 16
+
+[node name="ProfileName" type="LineEdit" parent="Sheets/AccountSheet/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+placeholder_text = "Profil ismin"
+accessibility_name = "Profil ismin"
+max_length = 16
+
+[node name="Password" type="LineEdit" parent="Sheets/AccountSheet/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+placeholder_text = "Şifre"
+accessibility_name = "Şifre"
+max_length = 64
+virtual_keyboard_type = 6
+secret = true
+
+[node name="AccountGo" type="Button" parent="Sheets/AccountSheet/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+text = ""
+
+[node name="Links" type="HBoxContainer" parent="Sheets/AccountSheet/Box"]
+
+[node name="AccountBack" type="Button" parent="Sheets/AccountSheet/Box/Links"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Plain"
+theme_override_font_sizes/font_size = 15
+text = "Geri"
+
+[node name="Left" type="Button" parent="Sheets/AccountSheet/Box/Links"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Plain"
+theme_override_font_sizes/font_size = 15
+text = ""
+
+[node name="Right" type="Button" parent="Sheets/AccountSheet/Box/Links"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Plain"
+theme_override_font_sizes/font_size = 15
+text = ""
+
+[node name="Board" type="PanelContainer" parent="Sheets"]
+unique_name_in_owner = true
+visible = false
+size_flags_vertical = 3
+theme_type_variation = &"Sheet"
+
+[node name="Box" type="VBoxContainer" parent="Sheets/Board"]
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Sheets/Board/Box"]
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 22
+text = "Dünya sıralaması"
+
+[node name="BoardNote" type="Label" parent="Sheets/Board/Box"]
+unique_name_in_owner = true
+horizontal_alignment = 1
+autowrap_mode = 2
+text = ""
+
+[node name="Scroll" type="ScrollContainer" parent="Sheets/Board/Box"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Rows" type="VBoxContainer" parent="Sheets/Board/Box/Scroll"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+
+[node name="BoardBack" type="Button" parent="Sheets/Board/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+theme_type_variation = &"Plain"
+text = "Geri"

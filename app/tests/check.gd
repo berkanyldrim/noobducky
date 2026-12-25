@@ -15,9 +15,17 @@ func _init() -> void:
 	rules()
 	bots()
 	looks()
-	check(finished == 3, "every part ran to its end")
+	links()
+	check(finished == 4, "every part ran to its end")
 	print("failed: %d" % failed if failed else "ok")
 	quit(mini(failed, 1))
+
+
+func links() -> void:
+	var online := preload("res://online.gd")
+	check(online.room_in("https://example.com/j/ABC234") == "ABC234" and online.room_in(" abc234 ") == "ABC234", "an invite link and a typed code open the room")
+	check(online.room_in("abc") == "" and online.room_in("") == "", "anything else does not")
+	finished += 1
 
 
 func rules() -> void:

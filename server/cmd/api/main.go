@@ -1,9 +1,19 @@
 // Command api runs the game server.
 //
-//	ORDEK_SECRET        signs player tokens (required, 16 characters or more)
 //	ORDEK_DATABASE_URL  PostgreSQL (required); its schema is updated at the start
 //	ORDEK_ADDR          listen address, default :8080
 //	ORDEK_COSMETICS     catalog file, default ../config/cosmetics.json
+//
+// Without these the server runs, but lacks what they are for:
+//
+//	ORDEK_SMTP_ADDR     mail server, host:port, for sign-up and new passwords
+//	ORDEK_SMTP_FROM     sender, "Noob Ducky <no-reply@example.com>"
+//	ORDEK_SMTP_USER, ORDEK_SMTP_PASSWORD
+//	ORDEK_GOOGLE_CLIENT_IDS, ORDEK_APPLE_CLIENT_IDS
+//	                    apps whose sign-ins are taken, comma-separated
+//	ORDEK_ANDROID_CERTS SHA-256 fingerprints of the Android signing keys,
+//	                    comma-separated: invite links then open the app
+//	ORDEK_APPLE_APP_ID  TEAMID.bundle.id, the same for the iPhone
 package main
 
 import (
@@ -14,12 +24,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/berkanyldrim/noobducky/server/internal/api"
 	"github.com/berkanyldrim/noobducky/server/internal/cosmetics"
+	"github.com/berkanyldrim/noobducky/server/internal/mail"
 	"github.com/berkanyldrim/noobducky/server/internal/match"
+	"github.com/berkanyldrim/noobducky/server/internal/oidc"
 	"github.com/berkanyldrim/noobducky/server/internal/store"
 )
 
@@ -30,11 +43,28 @@ func main() {
 	}
 }
 
-func run() error {
-	secret := os.Getenv("ORDEK_SECRET")
-	if len(secret) < 16 {
-		return errors.New("ORDEK_SECRET must have 16 characters or more")
+func list(env string) []string {
+	return strings.FieldsFunc(os.Getenv(env), func(c rune) bool { return c == ',' || c == ' ' })
+}
+
+func config() api.Config {
+	c := api.Config{Providers: map[string]api.Verifier{}, Links: api.Links(list("ORDEK_ANDROID_CERTS"), os.Getenv("ORDEK_APPLE_APP_ID"))}
+	if addr := os.Getenv("ORDEK_SMTP_ADDR"); addr != "" {
+		c.Mail = mail.SMTP{Addr: addr, From: cmp.Or(os.Getenv("ORDEK_SMTP_FROM"), "Noob Ducky <no-reply@localhost>"),
+			User: os.Getenv("ORDEK_SMTP_USER"), Password: os.Getenv("ORDEK_SMTP_PASSWORD")}
+	} else {
+		slog.Warn("no ORDEK_SMTP_ADDR: nobody can sign up by e-mail or reset a password")
 	}
+	if ids := list("ORDEK_GOOGLE_CLIENT_IDS"); len(ids) > 0 {
+		c.Providers[oidc.Google] = oidc.NewGoogle(ids)
+	}
+	if ids := list("ORDEK_APPLE_CLIENT_IDS"); len(ids) > 0 {
+		c.Providers[oidc.Apple] = oidc.NewApple(ids)
+	}
+	return c
+}
+
+func run() error {
 	raw, err := os.ReadFile(cmp.Or(os.Getenv("ORDEK_COSMETICS"), "../config/cosmetics.json"))
 	if err != nil {
 		return err
@@ -60,7 +90,7 @@ func run() error {
 	}
 	srv := &http.Server{
 		Addr:              cmp.Or(os.Getenv("ORDEK_ADDR"), ":8080"),
-		Handler:           api.New(match.NewHub(players.Record, botLook), looks, players, []byte(secret)),
+		Handler:           api.New(match.NewHub(players.Record, botLook), looks, players, config()),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
