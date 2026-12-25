@@ -31,9 +31,15 @@ type Hub struct {
 	queue  map[Mode][]*Room // opened by Seek and maybe still waiting, the oldest first
 }
 
-// Record saves a finished match between two people and returns where they now
-// stand, the winner first. It may block.
-type Record func(m Mode, winner, loser string) ([2]league.Rank, error)
+// Record saves a finished match and returns what it did for the players, the
+// winner first. A bot has no id. forfeit: the loser gave up. It may block.
+type Record func(m Mode, winner, loser string, forfeit bool) ([2]Outcome, error)
+
+// Outcome is what a match did for one player.
+type Outcome struct {
+	Rank   league.Rank
+	Earned int // crumbs
+}
 
 func NewHub(record Record, botLook cosmetics.Loadout) *Hub {
 	return &Hub{record: record, botLook: botLook, rooms: map[string]*Room{}, player: map[string]*Room{}, queue: map[Mode][]*Room{}}

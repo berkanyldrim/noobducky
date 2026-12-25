@@ -63,6 +63,7 @@ func New(hub *match.Hub, looks *cosmetics.Catalog, players *store.Store, c Confi
 	m.HandleFunc("DELETE /v1/me", s.player(s.erase))
 	m.HandleFunc("GET /v1/blocks", s.player(s.blocks))
 	m.HandleFunc("DELETE /v1/blocks/{username}", s.player(s.unblock))
+	m.HandleFunc("POST /v1/shop", s.player(s.buy))
 	m.HandleFunc("GET /v1/leaderboard", s.player(s.leaderboard))
 	m.HandleFunc("POST /v1/rooms", s.player(s.open))
 	m.HandleFunc("POST /v1/rooms/{code}/join", s.player(s.join))
@@ -98,6 +99,7 @@ func fail(w http.ResponseWriter, err error, room *match.Room) {
 		{match.ErrBusy, 409, "in_match"}, {match.ErrStale, 409, "stale"}, {match.ErrIllegal, 422, "illegal_move"},
 		{match.ErrText, 422, "bad_text"}, {match.ErrQuiet, 403, "no_chat"}, {store.ErrMismatch, 422, "wrong_name"},
 		{match.ErrCrowd, 503, "server_full"}, {cosmetics.ErrLoadout, 422, "bad_loadout"},
+		{cosmetics.ErrNotForSale, 422, "not_for_sale"}, {store.ErrPoor, 409, "poor"},
 		{store.ErrNoPlayer, 401, "signed_out"}, {store.ErrCode, 422, "bad_code"}, {store.ErrUsername, 422, "bad_username"},
 		{store.ErrTaken, 409, "username_taken"}, {store.ErrSignUp, 404, "sign_up_needed"}, {oidc.ErrInvalid, 401, "bad_sign_in"},
 	} {
@@ -145,6 +147,8 @@ type profile struct {
 	Played   int               `json:"played"`
 	Won      int               `json:"won"`
 	Place    int               `json:"place"`
+	Crumbs   int               `json:"crumbs"`
+	Pearls   int               `json:"pearls"`
 }
 
 // load reads a player, dressed. An item that left the catalog must not lock
@@ -168,7 +172,7 @@ func (s *server) me(w http.ResponseWriter, r *http.Request, id string) {
 		fail(w, err, nil)
 		return
 	}
-	reply(w, 200, profile{p.Username, p.Name, p.Loadout, p.Owned, p.Rank(), p.Played, p.Won, p.Place})
+	reply(w, 200, profile{p.Username, p.Name, p.Loadout, p.Owned, p.Rank(), p.Played, p.Won, p.Place, p.Crumbs, p.Pearls})
 }
 
 func cleanName(name string) (string, bool) {
@@ -196,6 +200,23 @@ func (s *server) edit(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	if err == nil {
 		err = s.players.Edit(r.Context(), id, name, p.Loadout)
+	}
+	if err != nil {
+		fail(w, err, nil)
+		return
+	}
+	s.me(w, r, id)
+}
+
+// buy sells an item for the price in the catalog, and answers with the profile.
+func (s *server) buy(w http.ResponseWriter, r *http.Request, id string) {
+	var q cosmetics.Ref
+	if !read(w, r, &q) {
+		return
+	}
+	it, err := s.looks.ForSale(q)
+	if err == nil {
+		err = s.players.Buy(r.Context(), id, it)
 	}
 	if err != nil {
 		fail(w, err, nil)

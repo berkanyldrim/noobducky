@@ -26,6 +26,7 @@ const PROBLEMS := {
 	"stale": "Artık yapılamıyor, maç ilerledi.",
 	"wrong_name": "Ördeğinin adı bu değil.",
 	"in_match": "Önce süren maçını bitir.",
+	"poor": "Paran bu eşyaya yetmiyor.",
 	"server_full": "Sunucu şu an dolu, birazdan tekrar dene.",
 }
 
@@ -42,6 +43,7 @@ const RESEND_MS := 60_000 ## the server sends no second code before
 
 var _wearing := {}
 var _step := ""
+var _offer := {} ## the item chosen in the shop
 var _then := Callable() ## what the player wanted before having to sign in
 var _code_sent := 0
 var _waiting_since := 0
@@ -78,7 +80,12 @@ func _ready() -> void:
 	for field in ["Email", "MailCode", "Username", "ProfileName", "Password"]:
 		get_node("%" + field).text_submitted.connect(func(_t: String) -> void: _account_go())
 	%Cancel.pressed.connect(back)
-	Online.profile_changed.connect(_draw_card)
+	%Buy.pressed.connect(_buy)
+	%ShopBack.pressed.connect(back)
+	Online.profile_changed.connect(func() -> void:
+		_draw_card()
+		if %Shop.visible:
+			_draw_offer())
 
 
 ## Puts up the home screen of the current theme. Its buttons say where they go
@@ -106,11 +113,13 @@ func _go(where: String) -> void:
 			open_leaderboard()
 		"profile":
 			open_profile()
+		"shop":
+			open_shop()
 
 
 ## The player is trying looks on.
 func dressing() -> bool:
-	return %ProfileSheet.visible
+	return %ProfileSheet.visible or %Shop.visible
 
 
 func open() -> void:
@@ -146,7 +155,7 @@ func say(text: String) -> void:
 
 
 func show_sheet(sheet: Control) -> void:
-	for s in [%Home, %ProfileSheet, %FriendSheet, %WaitSheet, %AccountSheet, %Board]:
+	for s in [%Home, %ProfileSheet, %FriendSheet, %WaitSheet, %AccountSheet, %Board, %Shop]:
 		s.visible = s == sheet
 	say("")
 
@@ -158,7 +167,9 @@ func back() -> bool:
 	if %ProfileSheet.visible:
 		_save_profile()
 		return true
-	if %AccountSheet.visible or %Board.visible:
+	if %Shop.visible:
+		look_changed.emit(Online.profile.loadout) # what was only tried on comes off
+	if %AccountSheet.visible or %Board.visible or %Shop.visible:
 		show_sheet(%Home)
 		return true
 	_asking += 1
@@ -347,16 +358,27 @@ func _try_on(item: Dictionary) -> void:
 	look_changed.emit(_wearing)
 
 
-## A theme or a background of the VS screen, as a small picture of itself.
-func _add_tile(item: Dictionary, one: ButtonGroup) -> void:
-	var tile: Button = preload("res://tile.tscn").instantiate()
-	%Wardrobe.add_child(tile)
+## Shows an item on a tile. Returns the label with its name.
+func _picture(tile: Button, item: Dictionary) -> Label:
 	var called: Label = tile.get_node("Box/Name")
 	called.text = item.name.tr
 	tile.accessibility_name = item.name.tr
 	if item.slot == "versus":
 		Look.backdrop(tile.get_node("Box/Picture"), item)
-	else:
+	elif item.slot != "theme":
+		tile.get_node("Box/Picture").color = Color.TRANSPARENT
+		var face: Face = tile.get_node("Box/Picture/Face")
+		face.show()
+		face.draw_duck(Online.profile.loadout.merged({item.slot: item.id}, true))
+	return called
+
+
+## A theme or a background of the VS screen, as a small picture of itself.
+func _add_tile(item: Dictionary, one: ButtonGroup) -> void:
+	var tile: Button = preload("res://tile.tscn").instantiate()
+	%Wardrobe.add_child(tile)
+	var called := _picture(tile, item)
+	if item.slot == "theme":
 		for color in Look.THEMES[item.id].swatch:
 			var stripe := ColorRect.new()
 			stripe.color = Color(color)
@@ -366,7 +388,10 @@ func _add_tile(item: Dictionary, one: ButtonGroup) -> void:
 	if not _owns(item):
 		tile.get_node("Box/Picture/Lock").show()
 		tile.accessibility_name += ", kilitli"
-		tile.pressed.connect(func() -> void: say("%s yakında mağazada." % item.name.tr))
+		tile.pressed.connect(func() -> void:
+			_save_profile()
+			if %Home.visible: # saved
+				open_shop(item))
 		return
 	tile.toggle_mode = true
 	tile.button_group = one
@@ -386,6 +411,95 @@ func _save_profile() -> void:
 	if called != Online.profile.name or _wearing != Duck.catalog()["default"].merged(Online.profile.loadout, true):
 		Online.edit(called, _wearing.duplicate())
 	show_sheet(%Home)
+
+
+# ---- shop ----
+
+## first: the item to show, or nothing for the first one that is not owned.
+func open_shop(first := {}) -> void:
+	show_sheet(%Shop)
+	for c in %Shelf.get_children():
+		%Shelf.remove_child(c)
+		c.queue_free()
+	var items: Array = Duck.catalog().items.filter(func(i: Dictionary) -> bool: return i.has("price"))
+	if not first:
+		var news := items.filter(func(i: Dictionary) -> bool: return not _owns(i))
+		first = news[0] if news else items[0]
+	var one := ButtonGroup.new()
+	for item: Dictionary in items:
+		var tile: Button = preload("res://tile.tscn").instantiate()
+		%Shelf.add_child(tile)
+		var called := _picture(tile, item)
+		var amount: Label = tile.get_node("Box/Price/Amount")
+		tile.get_node("Box/Price").show()
+		tile.set_meta("item", item)
+		tile.toggle_mode = true
+		tile.button_group = one
+		tile.toggled.connect(func(on: bool) -> void:
+			for l: Label in [called, amount]:
+				l.add_theme_color_override("font_color", Look.ink(on)))
+		tile.button_pressed = item == first
+		tile.pressed.connect(func() -> void:
+			say("")
+			_choose(item))
+	_choose(first)
+
+
+func _choose(item: Dictionary) -> void:
+	_offer = item
+	look_changed.emit(Online.profile.loadout.merged({item.slot: item.id}, true))
+	_draw_offer()
+
+
+## Balances, prices, and what the button does for the chosen item.
+func _draw_offer() -> void:
+	var p := Online.profile
+	%Crumbs.text = str(int(p.crumbs))
+	%Crumbs.accessibility_name = "%d Ekmek kırıntısı" % p.crumbs
+	%Pearls.text = str(int(p.pearls))
+	%Pearls.accessibility_name = "%d İnci" % p.pearls
+	for tile in %Shelf.get_children():
+		var item: Dictionary = tile.get_meta("item")
+		var mine := _owns(item)
+		tile.get_node("Box/Price/Icon").visible = not mine
+		tile.get_node("Box/Price/Icon").texture = load("res://icons/%s.svg" % item.currency)
+		tile.get_node("Box/Price/Amount").text = "Senin" if mine else str(int(item.price))
+	var earn: Dictionary = Duck.catalog().earn
+	var how := "Online maçı kazanan %d, kaybeden %d Ekmek kırıntısı alır. Günde en çok %d." % [earn.win, earn.loss, earn.day]
+	var worn: bool = Duck.catalog()["default"].merged(p.loadout, true)[_offer.slot] == _offer.id
+	var short := int(_offer.price - p[_offer.currency])
+	%ShopNote.text = "%s: VS ekranında senin yarında görünür." % _offer.name.tr if _offer.slot == "versus" else how
+	%Buy.disabled = false
+	if _owns(_offer):
+		%Buy.text = "Kullanıyorsun" if worn else "Kullan"
+		%Buy.disabled = worn
+	elif not Online.url:
+		%Buy.text = "Mağaza yakında açılıyor"
+		%Buy.disabled = true
+	elif not Online.token:
+		%Buy.text = "Almak için giriş yap"
+	elif short > 0:
+		%Buy.text = "İnci satışı yakında" if _offer.currency == "pearls" else "%d kırıntı daha gerek" % short
+		%Buy.disabled = true
+	else:
+		%Buy.text = "%s al: %d %s" % [_offer.name.tr, _offer.price, "İnci" if _offer.currency == "pearls" else "kırıntı"]
+
+
+func _buy() -> void:
+	var item := _offer
+	if _owns(item):
+		Online.edit(Online.profile.name, Online.profile.loadout.merged({item.slot: item.id}, true))
+		return
+	if not Online.token:
+		look_changed.emit(Online.profile.loadout)
+		sign_in_first(open_shop.bind(item))
+		return
+	%Buy.disabled = true
+	var wrong := await Online.buy(item)
+	if not %Shop.visible:
+		return
+	_draw_offer()
+	say(PROBLEMS.get(wrong, "Bir sorun oldu, tekrar dene.") if wrong else "%s artık senin!" % item.name.tr)
 
 
 # ---- account ----

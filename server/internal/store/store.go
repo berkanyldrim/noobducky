@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"embed"
 	"errors"
 	"fmt"
@@ -27,7 +28,8 @@ var migrations embed.FS
 type Store struct {
 	db     *pgxpool.Pool
 	ladder ladder
-	Fresh  time.Duration // how old the others' scores may be in a player's place
+	Earn   cosmetics.Earn // what matches pay
+	Fresh  time.Duration  // how old the others' scores may be in a player's place
 }
 
 type Player struct {
@@ -40,6 +42,8 @@ type Player struct {
 	Played int
 	Won    int
 	Place  int // among everybody, from 1; equals share it
+	Crumbs int
+	Pearls int
 	Muted  bool
 	Avoid  []string // ids of the players they blocked, and who blocked them
 }
@@ -77,12 +81,12 @@ func migrate(ctx context.Context, db *pgxpool.Pool) error {
 func (s *Store) Player(ctx context.Context, id string) (Player, error) {
 	p := Player{ID: id}
 	err := s.db.QueryRow(ctx, `
-		SELECT username, name, loadout, league, points, played, won, muted,
+		SELECT username, name, loadout, league, points, played, won, crumbs, pearls, muted,
 		       ARRAY(SELECT blocked_id FROM blocks WHERE player_id = p.id UNION SELECT player_id FROM blocks WHERE blocked_id = p.id),
 		       (SELECT coalesce(jsonb_agg(jsonb_build_object('slot', slot, 'id', item_id) ORDER BY acquired_at), '[]')
 		        FROM player_items WHERE player_id = p.id)
 		FROM players p WHERE id = $1`, id).
-		Scan(&p.Username, &p.Name, &p.Loadout, &p.League, &p.Points, &p.Played, &p.Won, &p.Muted, &p.Avoid, &p.Owned)
+		Scan(&p.Username, &p.Name, &p.Loadout, &p.League, &p.Points, &p.Played, &p.Won, &p.Crumbs, &p.Pearls, &p.Muted, &p.Avoid, &p.Owned)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, ErrNoPlayer
 	}
@@ -109,33 +113,49 @@ func (s *Store) Edit(ctx context.Context, id, name string, look cosmetics.Loadou
 	return err
 }
 
-// Record saves a match between two people; it is the hub's match.Record. A
-// ranked match moves both on the ladder.
-func (s *Store) Record(m match.Mode, winner, loser string) (now [2]league.Rank, err error) {
+// Record saves a finished match and pays for it; it is the hub's match.Record.
+// A ranked match moves both on the ladder. One against a bot only pays.
+func (s *Store) Record(m match.Mode, winner, loser string, forfeit bool) (out [2]match.Outcome, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	game := rand.Text()
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		// One order for everybody, so that two matches ending at once cannot deadlock.
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM players WHERE id IN ($1, $2) ORDER BY id FOR UPDATE`, winner, loser); err != nil {
 			return err
 		}
 		for i, id := range [2]string{winner, loser} {
-			var st league.Standing
-			won := i == 0
-			if err := tx.QueryRow(ctx, `SELECT league, points FROM players WHERE id = $1`, id).Scan(&st.League, &st.Points); err != nil {
-				return err
+			if id == "" { // a bot
+				continue
 			}
-			if m == match.Ranked {
-				st = st.After(won)
+			won, pays := i == 0, s.Earn.Win
+			if !won {
+				pays = s.Earn.Loss
 			}
-			now[i] = st.Rank()
-			if _, err := tx.Exec(ctx, `
-				UPDATE players SET league = $2, points = $3, played = played + 1, won = won + $4::bool::int
-				WHERE id = $1`, id, st.League, st.Points, won); err != nil {
+			if winner != "" && loser != "" {
+				var st league.Standing
+				if err := tx.QueryRow(ctx, `SELECT league, points FROM players WHERE id = $1`, id).Scan(&st.League, &st.Points); err != nil {
+					return err
+				}
+				if m == match.Ranked {
+					st = st.After(won)
+				}
+				out[i].Rank = st.Rank()
+				if _, err := tx.Exec(ctx, `
+					UPDATE players SET league = $2, points = $3, played = played + 1, won = won + $4::bool::int
+					WHERE id = $1`, id, st.League, st.Points, won); err != nil {
+					return err
+				}
+			}
+			if !won && forfeit {
+				continue
+			}
+			var err error
+			if out[i].Earned, err = s.earn(ctx, tx, id, game, pays); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-	return now, err
+	return out, err
 }

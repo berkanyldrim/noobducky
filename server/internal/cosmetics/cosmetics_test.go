@@ -32,7 +32,15 @@ func TestCatalog(t *testing.T) {
 	if _, err := c.Dress(Loadout{"versus": "aurora", "theme": "night"}, []Ref{{"versus", "aurora"}}); err != nil {
 		t.Error(err)
 	}
-	c.Items = append(c.Items, item{Ref{"hat", "crown"}, false})
+	if it, err := c.ForSale(Ref{"color", "pink"}); err != nil || it.Currency != Crumbs || it.Price <= 0 {
+		t.Error(it, err)
+	}
+	for _, ref := range []Ref{{"hat", "straw"}, {"hat", "nope"}} {
+		if _, err := c.ForSale(ref); err == nil {
+			t.Error(ref, "is for sale")
+		}
+	}
+	c.Items = append(c.Items, Item{Ref: Ref{"hat", "crown"}})
 	if _, err := c.Dress(Loadout{"hat": "crown"}, nil); err == nil {
 		t.Error("wore an item without owning it")
 	}

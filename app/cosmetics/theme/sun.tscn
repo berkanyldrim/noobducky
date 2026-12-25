@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://icons/trophy.svg" id="trophy"]
+[ext_resource type="Texture2D" path="res://icons/shop.svg" id="shop"]
 [ext_resource type="Texture2D" path="res://icons/hat.svg" id="hat"]
 [ext_resource type="Texture2D" path="res://icons/globe.svg" id="globe"]
 [ext_resource type="Texture2D" path="res://icons/friends.svg" id="friends"]
@@ -19,6 +20,14 @@ size_flags_horizontal = 3
 theme_type_variation = &"Title"
 theme_override_font_sizes/font_size = 32
 text = "Noob Ducky"
+
+[node name="Shop" type="Button" parent="Top"]
+custom_minimum_size = Vector2(52, 50)
+theme_type_variation = &"Paper"
+accessibility_name = "Mağaza"
+icon = ExtResource("shop")
+icon_alignment = 1
+metadata/go = "shop"
 
 [node name="Board" type="Button" parent="Top"]
 custom_minimum_size = Vector2(52, 50)

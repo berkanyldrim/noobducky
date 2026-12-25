@@ -48,7 +48,7 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 
 - Renkler, kutu biçimleri ve yazı tipleri `app/look.gd` içindedir. Ekranlar renk yazmaz, temadan alır.
 - Her temanın ana menüsü ayrı bir sahnedir: `app/cosmetics/theme/<id>.tscn`.
-  - Bir düğmenin nereye gittiğini `go` bilgisi söyler: `ranked`, `online`, `friend`, `bot`, `board`, `profile`.
+  - Bir düğmenin nereye gittiğini `go` bilgisi söyler: `ranked`, `online`, `friend`, `bot`, `board`, `profile`, `shop`.
   - `Name` ve `Rank` yazıları zorunlu, `Face` ve `Bar` isteğe bağlıdır.
 - Bu şartları `app/tests/check.gd` denetler.
 
@@ -73,18 +73,19 @@ UPDATE players SET muted = true WHERE username = '…'; -- ifade gönderebilir, 
 
 ## Gelir
 
-Karar 25 Aralık 2026'da verildi, henüz kodlanmadı.
+Karar 25 Aralık 2026'da verildi. Cüzdan, Ekmek kırıntısı ve mağaza ekranı hazır; İnci satışı, reklamlar ve reklamsız paket mağaza hesaplarını bekliyor.
 
 - **İki para:** *Ekmek kırıntısı* (oyun parası) oynayarak ve ödüllü reklamla kazanılır. *İnci* (özel para) yalnızca gerçek parayla satılır.
-- **Kozmetikler** İnci ile alınır, satılık VS arka planları dahil. Birkaç basit eşya Ekmek kırıntısıyla da alınabilir. Her eşyanın para birimi ve fiyatı `config/cosmetics.json` içinde durur.
+- **Kazanç:** kazanan 20, kaybeden 8 Ekmek kırıntısı alır, 24 saatte en çok 300. Maçı bırakan ya da süresi üç kez dolan almaz. Online'da gelen bota karşı da kazanılır; menüdeki bot maçı telefonda oynandığı için kazandırmaz. Sayılar `config/cosmetics.json` içinde, `earn` altındadır.
+- **Kozmetikler** İnci ile alınır, satılık VS arka planları dahil. Birkaç basit eşya Ekmek kırıntısıyla alınır: şimdilik dört ördek rengi, 300 ile 600 arası. Her eşyanın para birimi (`currency`) ve fiyatı (`price`) `config/cosmetics.json` içinde durur; İnci fiyatları satış başlayana kadar taslaktır. Dosya değişince uygulamadaki kopyası da değişir ve sunucu yeniden başlatılır.
 - **Ödüllü reklam:** oyuncu isterse izler, Ekmek kırıntısı alır.
 - **Geçiş reklamı:** 5 maçta bir, yalnızca maç bittikten sonra. Sayı sunucu ayarıdır, sürüm çıkmadan değişir.
 - **Reklamsız paket:** İnci ile bir kez alınır, geçiş reklamını kaldırır. Ödüllü reklam isteğe bağlı kalır.
 - **Satılmaz:** maçı ya da ligi etkileyen hiçbir şey.
 
-Sunucuda nasıl olacak:
+Sunucuda (`internal/store/wallet.go`):
 
-- Cüzdan sunucudadır, uygulama yalnızca gösterir. Her artış ve azalış bir deftere yazılır (`wallet_entries`: oyuncu, para birimi, miktar, sebep, tekil kaynak kimliği); bakiye defterin toplamıyla tutar.
+- Cüzdan sunucudadır, uygulama yalnızca gösterir. Her artış ve azalış bir deftere yazılır (`wallet_entries`: oyuncu, para birimi, miktar, sebep, tekil kaynak kimliği); bakiye `players` tablosundadır ve defterin toplamıyla tutar.
 - Tekil kaynak kimliği aynı ödemenin ya da aynı reklam ödülünün iki kez yazılmasını engeller.
 - Eşya alımı tek veritabanı işlemidir: bakiye denetlenir, düşülür, `player_items` satırı eklenir.
 - İnci ancak mağaza makbuzu sunucuda doğrulanınca, reklam ödülü ancak reklam ağının sunucuya imzalı bildirimiyle yazılır. İade edilen ödeme geri düşülür.
@@ -122,6 +123,7 @@ Sunucuda nasıl olacak:
 | `PUT /v1/me` | İsmi ve görünümü değiştirir |
 | `DELETE /v1/me` | Hesabı ve ona ait her şeyi siler; onay için kullanıcı adı yazılır |
 | `GET /v1/blocks`, `DELETE /v1/blocks/{ad}` | Engellenenler; engeli kaldırma |
+| `POST /v1/shop` | Bir eşyayı (`slot`, `id`) listedeki fiyatıyla alır |
 | `GET /v1/leaderboard` | Dünya sıralamasının ilk 100'ü |
 | `GET /j/{kod}` | Davet linkinin sayfası |
 | `GET /v1/cosmetics` | Kozmetik listesi |
@@ -176,6 +178,7 @@ Sunucuda nasıl olacak:
 6. ~~Temalar ve VS arka planları~~
 7. Uygulamada Google ve Apple düğmeleri (mağaza hesaplarından kimlikler gerekir), iPhone'da davet linki
 8. ~~İfadeler, maç sohbeti, engelleme ve şikâyet, uygulama içinden hesap silme~~; Google Play bir de hesap silme isteği için web sayfası ister, alan adıyla birlikte yapılacak
-9. Cüzdan, mağaza ve reklamlar (bkz. Gelir), sunucunun yayına alınması, ses, yayın
+9. ~~Cüzdan, Ekmek kırıntısı, mağaza ekranı~~
+10. İnci satışı, reklamlar ve reklamsız paket (bkz. Gelir), sunucunun yayına alınması, ses, yayın
 
 İlk sürümde yok: maç dışı sohbet, klan, bölümler, boss, özel güçler.

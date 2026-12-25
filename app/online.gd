@@ -7,7 +7,7 @@ signal snapshot(s: Dictionary) ## every state of the match being watched
 signal room_closed ## the watched match is gone
 
 const ACCOUNT := "user://account.json"
-const NOBODY := {"username": "", "name": "Ördek", "loadout": {}, "owned": [], "rank": {"league": "bronze", "points": 0, "goal": 100}, "played": 0, "won": 0, "place": 0}
+const NOBODY := {"username": "", "name": "Ördek", "loadout": {}, "owned": [], "rank": {"league": "bronze", "points": 0, "goal": 100}, "played": 0, "won": 0, "place": 0, "crumbs": 0, "pearls": 0}
 const LEAGUES := {
 	"bronze": ["Bronz", Color("c98a4b")],
 	"silver": ["Gümüş", Color("9fb0bd")],
@@ -143,6 +143,17 @@ func _forget() -> void:
 	profile_changed.emit()
 
 
+## Buys an item and puts it on. Returns "" or what went wrong.
+func buy(item: Dictionary) -> String:
+	var res := await ask(HTTPClient.METHOD_POST, "/v1/shop", {"slot": item.slot, "id": item.id})
+	if res.status != 200:
+		return res.body.get("error", "offline")
+	for key in ["owned", "crumbs", "pearls"]:
+		profile[key] = res.body[key]
+	edit(profile.name, profile.loadout.merged({item.slot: item.id}, true))
+	return ""
+
+
 func agree() -> void:
 	agreed = true
 	_save()
@@ -233,6 +244,7 @@ func leave() -> void:
 		var code := room
 		unwatch()
 		await ask(HTTPClient.METHOD_POST, "/v1/rooms/%s/leave" % code)
+		sync() # a lost match changes the profile
 
 
 # ---- the live match: server-sent events ----

@@ -76,9 +76,10 @@ type Last struct {
 type Result struct {
 	Winner int    `json:"winner"`
 	Reason string `json:"reason"` // cup, stuck or forfeit
-	// Where a ranked match left the players, by seat. It comes a moment after
-	// the end, in a snapshot of its own.
-	Ranks *[2]league.Rank `json:"ranks,omitempty"`
+	// These come a moment after the end, in a snapshot of their own, by seat:
+	// where a ranked match left the players, and the crumbs they earned.
+	Ranks  *[2]league.Rank `json:"ranks,omitempty"`
+	Earned *[2]int         `json:"earned,omitempty"`
 }
 
 // Snapshot is everything a client needs to draw the match, so one that
@@ -319,26 +320,26 @@ func (r *Room) play(to int, auto bool) error {
 func (r *Room) finish() {
 	r.phase = Finished
 	r.changed(afterEnd, r.close)
-	if r.players[0].Bot == "" && r.players[1].Bot == "" {
+	if r.mode != Practice {
 		go r.save(*r.result)
 	}
 }
 
 // save records the match without holding the room, then tells the players
-// what a ranked one did to their standing.
+// what it brought them.
 func (r *Room) save(res Result) {
-	ranks, err := r.hub.record(r.mode, r.players[res.Winner].ID, r.players[1-res.Winner].ID) // seats no longer change
+	out, err := r.hub.record(r.mode, r.players[res.Winner].ID, r.players[1-res.Winner].ID, res.Reason == "forfeit") // seats no longer change
 	if err != nil {
 		slog.Error("match not recorded", "mode", r.mode, "err", err)
 		return
 	}
-	if r.mode != Ranked {
-		return
-	}
 	if res.Winner == 1 {
-		ranks[0], ranks[1] = ranks[1], ranks[0]
+		out[0], out[1] = out[1], out[0]
 	}
-	res.Ranks = &ranks
+	res.Earned = &[2]int{out[0].Earned, out[1].Earned}
+	if r.mode == Ranked {
+		res.Ranks = &[2]league.Rank{out[0].Rank, out[1].Rank}
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.result = &res

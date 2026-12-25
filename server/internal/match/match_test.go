@@ -11,8 +11,8 @@ import (
 )
 
 func newHub() *Hub {
-	return NewHub(func(Mode, string, string) ([2]league.Rank, error) {
-		return [2]league.Rank{{Points: 25}, {Points: 5}}, nil
+	return NewHub(func(Mode, string, string, bool) ([2]Outcome, error) {
+		return [2]Outcome{{league.Rank{Points: 25}, 20}, {league.Rank{Points: 5}, 8}}, nil
 	}, nil)
 }
 
@@ -67,8 +67,7 @@ func TestFriendMatch(t *testing.T) {
 		if len(h.rooms) != 0 || len(h.player) != 0 {
 			t.Fatal("the finished room was kept")
 		}
-		if _, ok := <-a; ok {
-			t.Fatal("the stream stayed open")
+		for range a { // hangs if the stream stays open
 		}
 	})
 }
@@ -186,7 +185,7 @@ func TestRankedSeek(t *testing.T) {
 		}
 		synctest.Wait()
 		s := <-a
-		if s.Phase != Finished || s.Result.Winner != 1 || s.Result.Reason != "forfeit" || s.Result.Ranks == nil || s.Result.Ranks[1].Points != 25 {
+		if s.Phase != Finished || s.Result.Winner != 1 || s.Result.Reason != "forfeit" || s.Result.Ranks == nil || s.Result.Ranks[1].Points != 25 || *s.Result.Earned != [2]int{8, 20} {
 			t.Fatalf("%+v %+v", s, s.Result)
 		}
 		if again, err := h.Seek(Player{ID: "a"}, Ranked); err != nil || again == r {
@@ -218,6 +217,11 @@ func TestOnlineSeekGetsBot(t *testing.T) {
 		}
 		if other, _ := h.Seek(Player{ID: "b"}, Online); other == r {
 			t.Fatal("joined a full room")
+		}
+		h.Leave(r.Code(), "a")
+		synctest.Wait()
+		if s := <-a; s.Result == nil || s.Result.Earned == nil || s.Result.Ranks != nil {
+			t.Fatalf("%+v", s.Result)
 		}
 	})
 }

@@ -109,7 +109,7 @@ func themes() -> void:
 		Look.current = id
 		var home := Look.home().instantiate()
 		var goes := home.find_children("*", "Button").map(func(b: Button) -> String: return b.get_meta("go", ""))
-		for place in ["ranked", "friend", "board", "profile"]:
+		for place in ["ranked", "friend", "board", "profile", "shop"]:
 			check(place in goes, "%s home needs a button for %s" % [id, place])
 		for label in ["Name", "Rank"]:
 			check(home.find_child(label) is Label, "%s home needs %s" % [id, label])

@@ -465,6 +465,12 @@ func ending() -> String:
 	var text := "%s %s %s" % [why, "Maçı" if score.max() == WINS else "Raundu", "kazandın!" if won else "kaybettin."]
 	if mode == "ranked" and latest.phase == "finished":
 		text += "\n" + ladder()
+	if online() and latest.phase == "finished" and latest.result.get("earned"):
+		var earned: int = in_seats(latest.result.earned)[0]
+		if earned:
+			text += "\n+%d Ekmek kırıntısı" % earned
+		elif won or duel.reason != "forfeit":
+			text += "\nBugünkü Ekmek kırıntısı sınırına ulaştın."
 	return text
 
 

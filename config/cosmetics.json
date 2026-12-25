@@ -1,10 +1,15 @@
 {
   "slots": ["duck", "color", "hat", "neck", "splash", "theme", "versus"],
   "default": {"duck": "classic", "color": "yellow", "hat": "propeller", "neck": "scarf_blue", "splash": "water", "theme": "sun", "versus": "rays"},
+  "earn": {"win": 20, "loss": 8, "day": 300},
   "items": [
     {"id": "classic", "slot": "duck", "starter": true, "name": {"tr": "Klasik Ördek", "en": "Classic Duck"}},
     {"id": "yellow", "slot": "color", "starter": true, "name": {"tr": "Sarı", "en": "Yellow"}, "body": "#ffc91f", "wing": "#ffb300"},
     {"id": "white", "slot": "color", "starter": true, "name": {"tr": "Beyaz", "en": "White"}, "body": "#ffffff", "wing": "#e3edf2"},
+    {"id": "pink", "slot": "color", "price": 300, "currency": "crumbs", "name": {"tr": "Pembe", "en": "Pink"}, "body": "#ff9ec4", "wing": "#f77fae"},
+    {"id": "mint", "slot": "color", "price": 300, "currency": "crumbs", "name": {"tr": "Nane", "en": "Mint"}, "body": "#86e3bd", "wing": "#5fcfa3"},
+    {"id": "sky", "slot": "color", "price": 450, "currency": "crumbs", "name": {"tr": "Gök Mavisi", "en": "Sky Blue"}, "body": "#7cc8ff", "wing": "#55aef0"},
+    {"id": "lilac", "slot": "color", "price": 600, "currency": "crumbs", "name": {"tr": "Lila", "en": "Lilac"}, "body": "#c3a4ff", "wing": "#a883f0"},
     {"id": "none", "slot": "hat", "starter": true, "name": {"tr": "Şapkasız", "en": "No Hat"}},
     {"id": "propeller", "slot": "hat", "starter": true, "name": {"tr": "Pervaneli Şapka", "en": "Propeller Cap"}},
     {"id": "straw", "slot": "hat", "starter": true, "name": {"tr": "Hasır Şapka", "en": "Straw Hat"}},
@@ -16,9 +21,9 @@
     {"id": "lotus", "slot": "theme", "starter": true, "name": {"tr": "Nilüfer Bahçesi", "en": "Lotus Garden"}},
     {"id": "rays", "slot": "versus", "starter": true, "name": {"tr": "Güneş Işınları", "en": "Sunbeams"}, "ink": "#0e3f5c"},
     {"id": "ripples", "slot": "versus", "starter": true, "name": {"tr": "Su Halkaları", "en": "Ripples"}, "ink": "#0e3f5c"},
-    {"id": "lanterns", "slot": "versus", "name": {"tr": "Uçan Fenerler", "en": "Sky Lanterns"}, "ink": "#ffffff"},
-    {"id": "blossom", "slot": "versus", "name": {"tr": "Çiçek Yağmuru", "en": "Blossom Rain"}, "ink": "#6b1c3d"},
-    {"id": "aurora", "slot": "versus", "name": {"tr": "Kuzey Işıkları", "en": "Northern Lights"}, "ink": "#ffffff"},
-    {"id": "royal", "slot": "versus", "name": {"tr": "Kraliyet", "en": "Royal"}, "ink": "#ffffff"}
+    {"id": "lanterns", "slot": "versus", "price": 80, "currency": "pearls", "name": {"tr": "Uçan Fenerler", "en": "Sky Lanterns"}, "ink": "#ffffff"},
+    {"id": "blossom", "slot": "versus", "price": 80, "currency": "pearls", "name": {"tr": "Çiçek Yağmuru", "en": "Blossom Rain"}, "ink": "#6b1c3d"},
+    {"id": "aurora", "slot": "versus", "price": 120, "currency": "pearls", "name": {"tr": "Kuzey Işıkları", "en": "Northern Lights"}, "ink": "#ffffff"},
+    {"id": "royal", "slot": "versus", "price": 150, "currency": "pearls", "name": {"tr": "Kraliyet", "en": "Royal"}, "ink": "#ffffff"}
   ]
 }
