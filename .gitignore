@@ -3,3 +3,4 @@
 *.import.tmp
 .env
 /app/build/
+/app/android/

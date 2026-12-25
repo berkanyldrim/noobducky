@@ -8,3 +8,6 @@
 - App: leaves tip over and go down in bubbles, a duck hit by CUP! ends head down with its feet in the air, and the scoreboard shows both ducks.
 - Player profiles in PostgreSQL with owned items, five leagues, online and ranked matchmaking, giving up a match.
 - App: main menu, profile with wardrobe, matches with a friend by code, online and ranked matches.
+- Accounts: sign-up by e-mail code, sign-in, forgotten passwords, sessions, mail templates, checked Google and Apple sign-ins, limits against guessing. Guest accounts and `ORDEK_SECRET` are gone.
+- World ranking, a five-second countdown before matches between people, invite links with a page of their own.
+- App: account screens, a VS screen with both ducks, the world ranking, invite links that open the Android app (exports now use Gradle).

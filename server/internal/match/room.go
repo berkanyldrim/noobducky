@@ -19,6 +19,7 @@ const (
 	TurnTime   = 10 * time.Second
 	grace      = 1500 * time.Millisecond // the last move's animation and the network
 	betweenGap = 4 * time.Second
+	startWait  = 5 * time.Second // the players see each other
 	botPause   = 1600 * time.Millisecond
 	joinWait   = 10 * time.Minute
 	seekWait   = 10 * time.Second // for a rival, before a bot sits down
@@ -38,6 +39,7 @@ type Phase string
 
 const (
 	Waiting  Phase = "waiting"
+	Starting Phase = "starting" // counting down
 	Playing  Phase = "playing"
 	RoundEnd Phase = "round_end"
 	Finished Phase = "finished"
@@ -58,7 +60,8 @@ type Player struct {
 	Name    string            `json:"name"`
 	Bot     duel.Level        `json:"bot,omitempty"`
 	Loadout cosmetics.Loadout `json:"loadout"`
-	Rank    *league.Rank      `json:"rank,omitempty"` // when the match began
+	Rank    *league.Rank      `json:"rank,omitempty"`  // when the match began
+	Place   int               `json:"place,omitempty"` // in the world, when the match began
 }
 
 type Last struct {
@@ -221,7 +224,12 @@ func (r *Room) bot(l duel.Level) Player { return Player{Name: "Bot", Bot: l, Loa
 
 func (r *Room) start(p Player) {
 	r.players = append(r.players, p)
-	r.startRound()
+	if r.mode == Practice {
+		r.startRound()
+		return
+	}
+	r.phase = Starting
+	r.changed(startWait, r.startRound)
 }
 
 // seek runs while a room waits for a stranger.
