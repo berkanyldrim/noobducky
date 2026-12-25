@@ -7,9 +7,11 @@ const SINK_TIME := 1.1
 const SWIM := Color("ffffff")
 const FLY := Color("ffd21f")
 const HIT := Color("ff3b30")
+const SKINS := ["ffffff", "e6ffd8", "fff7cf"] ## three shades of leaf
 
 var now := 0.0
 var _leaves: Array[Leaf] = [] ## by cell; null in the corners
+var _skins: Array[StandardMaterial3D] = []
 var _lotus: Array[Node3D] = []
 var _fish: Array[Node3D] = []
 var _marks: Array[Node3D] = []
@@ -34,11 +36,8 @@ func _ready() -> void:
 	_ripples.resize(RIPPLES)
 	_ripples.fill(Vector4(0, 0, -99, 0))
 	var mesh: Mesh = load("res://models/leaf.res")
-	var skins: Array[Material] = []
-	for c in ["ffffff", "e6ffd8", "fff7cf"]:
-		var m: StandardMaterial3D = mesh.surface_get_material(0).duplicate()
-		m.albedo_color = Color(c)
-		skins.append(m)
+	for i in SKINS.size():
+		_skins.append(mesh.surface_get_material(0).duplicate())
 	for cell in Duel.CELLS:
 		_leaves.append(null)
 		if cell in Duel.CORNERS:
@@ -50,13 +49,18 @@ func _ready() -> void:
 		var leaf := Leaf.new()
 		leaf.node = MeshInstance3D.new()
 		leaf.node.mesh = mesh
-		leaf.node.material_override = skins[cell % 3]
+		leaf.node.material_override = _skins[cell % 3]
 		leaf.node.position = at(cell)
 		leaf.node.rotation.y = cell * 2.4
 		add_child(leaf.node)
 		_leaves[cell] = leaf
 	_make_fish()
 	_make_marks()
+
+
+func tint(color: Color) -> void:
+	for i in SKINS.size():
+		_skins[i].albedo_color = Color(SKINS[i]) * color
 
 
 func _make_fish() -> void:

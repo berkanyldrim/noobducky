@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode specular_disabled;
 
+// from the theme, see look.gd; linear
+uniform vec3 low_color;
+uniform vec3 high_color;
 varying vec2 p;
 
 void vertex() {
@@ -18,6 +21,6 @@ float noise(vec2 u) {
 
 void fragment() {
 	float n = noise(p * 1.1) * 0.6 + noise(p * 3.1) * 0.4;
-	ALBEDO = mix(vec3(0.110, 0.400, 0.040), vec3(0.145, 0.470, 0.050), smoothstep(0.3, 0.7, n));
+	ALBEDO = mix(low_color, high_color, smoothstep(0.3, 0.7, n));
 	ROUGHNESS = 1.0;
 }

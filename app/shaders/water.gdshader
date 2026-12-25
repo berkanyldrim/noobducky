@@ -5,6 +5,11 @@ const int RIPPLES = 10;
 uniform float now;
 uniform float half_size = 3.72;
 uniform vec4 ripples[RIPPLES]; // x, z, start time, strength
+// from the theme, see look.gd; sRGB
+uniform vec3 near_color;
+uniform vec3 deep_color;
+uniform vec3 vein_color;
+uniform vec3 dark_color;
 varying vec2 p;
 
 void vertex() {
@@ -52,10 +57,10 @@ void fragment() {
 		ring += k;
 		w += d / max(l, 0.01) * k * 0.12;
 	}
-	vec3 c = mix(vec3(0.36, 0.88, 0.86), vec3(0.07, 0.60, 0.76), smoothstep(0.0, 2.4, -shore));
+	vec3 c = mix(near_color, deep_color, smoothstep(0.0, 2.4, -shore));
 	w += 0.07 * vec2(sin(p.y * 2.0 + now), cos(p.x * 2.2 + now * 0.8));
-	c = mix(c, vec3(0.72, 0.98, 0.97), (1.0 - smoothstep(0.0, 0.13, cell(w * 1.15))) * 0.42);
-	c = mix(c, vec3(0.02, 0.42, 0.62), (1.0 - smoothstep(0.0, 0.35, cell(w * 0.6 + 4.0))) * 0.13);
+	c = mix(c, vein_color, (1.0 - smoothstep(0.0, 0.13, cell(w * 1.15))) * 0.42);
+	c = mix(c, dark_color, (1.0 - smoothstep(0.0, 0.35, cell(w * 0.6 + 4.0))) * 0.13);
 	c = mix(c, vec3(0.95, 1.0, 0.98), smoothstep(-0.17 + 0.05 * sin(p.x * 5.0 + p.y * 4.0 + now * 1.5), -0.05, shore) * 0.8);
 	c = mix(c, vec3(1.0), clamp(ring, 0.0, 1.0) * 0.75);
 	ALBEDO = pow(c, vec3(2.2)); // the colours above are sRGB

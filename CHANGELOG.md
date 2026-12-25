@@ -11,3 +11,6 @@
 - Accounts: sign-up by e-mail code, sign-in, forgotten passwords, sessions, mail templates, checked Google and Apple sign-ins, limits against guessing. Guest accounts and `ORDEK_SECRET` are gone.
 - World ranking, a five-second countdown before matches between people, invite links with a page of their own.
 - App: account screens, a VS screen with both ducks, the world ranking, invite links that open the Android app (exports now use Gradle).
+- Three themes the player switches between (Sunny Pond, Lantern Night, Lotus Garden): colours, fonts, home screens, pond and garden.
+- Backgrounds for each player's half of the VS screen, two free and four locked until the shop exists.
+- Design document: income plan with two currencies, a shop, rewarded ads and an ad every five matches.

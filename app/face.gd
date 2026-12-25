@@ -9,12 +9,12 @@ extends Panel
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(across, across)
-	if across > 42:
-		var disc: StyleBoxFlat = get_theme_stylebox("panel").duplicate()
-		disc.bg_color = Color("0f5a63") # stands out on both halves of the VS screen
-		disc.set_corner_radius_all(across / 2)
-		add_theme_stylebox_override("panel", disc)
+	if across > 60:
 		$View.size = Vector2i.ONE * 512
+		$Disc.offset_left = 5
+		$Disc.offset_top = 5
+		$Disc.offset_right = -5
+		$Disc.offset_bottom = -5
 
 
 func draw_duck(loadout: Dictionary) -> void:
@@ -28,4 +28,4 @@ func draw_duck(loadout: Dictionary) -> void:
 	duck.facing = yaw
 	await get_tree().process_frame # the pose is set
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE # a still: free after the first frame
-	$Picture.texture = view.get_texture()
+	$Disc/Picture.texture = view.get_texture()

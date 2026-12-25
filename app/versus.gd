@@ -1,9 +1,23 @@
 class_name Versus
 extends Control
 ## The two ducks face each other while the server counts down to the match.
+## Each half shows the background its player chose, so the rival sees it too.
 
 var _ends := 0
 var _shown := -1
+
+
+func _ready() -> void:
+	resized.connect(_slope)
+	$Slope.draw.connect(func() -> void: # what is drawn here is where the player's half shows
+		var s: Vector2 = $Slope.size
+		$Slope.draw_colored_polygon([Vector2(0, size.y * .12), Vector2(s.x, 0), s, Vector2(0, s.y)], Color.WHITE))
+	_slope()
+
+
+func _slope() -> void:
+	$Edge.points = [Vector2(-10, size.y * .56), Vector2(size.x + 10, size.y * .44)]
+	$Slope.queue_redraw()
 
 
 ## players: the player first, as in a snapshot; ms: until the match starts.
@@ -12,8 +26,13 @@ func open(players: Array, ranked: bool, ms: int) -> void:
 	if visible:
 		return # reconnected: only the clock changed
 	for i in 2:
-		var box := [$Halves/Me/Box, $Halves/Rival/Box][i] as Control
+		var box: Control = [$Me, $Rival][i]
 		var p: Dictionary = players[i]
+		var item := Look.versus(p.loadout)
+		Look.backdrop([$Slope/Mine, $Theirs][i], item, i == 1)
+		for l in ["Name", "Place", "Rank"]:
+			box.get_node(l).add_theme_color_override("font_color", Color(item.ink))
+			box.get_node(l).add_theme_color_override("font_outline_color", Color(0, 0, 0, .45) if Color(item.ink).v > .9 else Color(1, 1, 1, .6))
 		box.get_node("Face").draw_duck(p.loadout)
 		box.get_node("Name").text = p.name
 		box.get_node("Place").text = "Dünya sıralaması: %d." % p.place if p.has("place") else ""
@@ -27,6 +46,9 @@ func open(players: Array, ranked: bool, ms: int) -> void:
 func _process(_dt: float) -> void:
 	if not visible:
 		return
+	if DisplayServer.accessibility_should_reduce_animation() != 1:
+		for rect: ColorRect in [$Slope/Mine, $Theirs]:
+			Look.flow(rect, Time.get_ticks_msec() / 1000.0)
 	var left := maxi(0, ceili((_ends - Time.get_ticks_msec()) / 1000.0))
 	if left == _shown:
 		return

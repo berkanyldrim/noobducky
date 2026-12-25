@@ -15,8 +15,9 @@ func _init() -> void:
 	rules()
 	bots()
 	looks()
+	themes()
 	links()
-	check(finished == 4, "every part ran to its end")
+	check(finished == 5, "every part ran to its end")
 	print("failed: %d" % failed if failed else "ok")
 	quit(mini(failed, 1))
 
@@ -75,9 +76,9 @@ func looks() -> void:
 	var server := FileAccess.get_file_as_string("res://../config/cosmetics.json")
 	check(server == FileAccess.get_file_as_string("res://cosmetics.json"), "app/cosmetics.json is a copy of config/cosmetics.json")
 	for item in Duck.catalog().items:
-		if item.slot == "color" or item.id == "none":
+		if item.slot in ["color", "theme"] or item.id == "none":
 			continue
-		var path := Duck.scene_path(item.slot, item.id)
+		var path := "res://cosmetics/versus/%s.gdshader" % item.id if item.slot == "versus" else Duck.scene_path(item.slot, item.id)
 		check(ResourceLoader.exists(path), "missing " + path)
 		if item.slot != "duck":
 			continue
@@ -92,4 +93,27 @@ func looks() -> void:
 			names[m.mesh.surface_get_material(0).resource_name] = true
 		check(names.has("body") and names.has("wing"), item.id + " needs materials body and wing")
 		model.free()
+	finished += 1
+
+
+## Every theme is complete, and its home screen leads everywhere it must.
+func themes() -> void:
+	var listed: Array = Duck.catalog().items.filter(func(i: Dictionary) -> bool: return i.slot == "theme").map(func(i: Dictionary) -> String: return i.id)
+	check(listed == Look.THEMES.keys(), "the catalog and look.gd list the same themes")
+	for id: String in listed:
+		for key: String in Look.THEMES.sun:
+			check(Look.THEMES[id].has(key), "%s needs %s" % [id, key])
+		check(Look.THEMES[id].boxes.keys() == Look.THEMES.sun.boxes.keys(), id + " needs every box")
+		for font: Array in Look.THEMES[id].fonts:
+			check(ResourceLoader.exists("res://fonts/%s.ttf" % font[0]), "missing font " + font[0])
+		Look.current = id
+		var home := Look.home().instantiate()
+		var goes := home.find_children("*", "Button").map(func(b: Button) -> String: return b.get_meta("go", ""))
+		for place in ["ranked", "friend", "board", "profile"]:
+			check(place in goes, "%s home needs a button for %s" % [id, place])
+		for label in ["Name", "Rank"]:
+			check(home.find_child(label) is Label, "%s home needs %s" % [id, label])
+		home.free()
+	check(Look.of({}) == "sun" and Look.of({"theme": "gone"}) == "sun" and Look.of({"theme": "night"}) == "night", "an unknown theme is the default")
+	check(Look.versus({"versus": "gone"}).id == "rays" and Look.versus({"versus": "aurora"}).id == "aurora", "an unknown VS background is the default")
 	finished += 1

@@ -1,0 +1,169 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://icons/trophy.svg" id="trophy"]
+[ext_resource type="Texture2D" path="res://icons/hat.svg" id="hat"]
+[ext_resource type="Texture2D" path="res://icons/play.svg" id="play"]
+[ext_resource type="Texture2D" path="res://icons/globe.svg" id="globe"]
+[ext_resource type="Texture2D" path="res://icons/friends.svg" id="friends"]
+[ext_resource type="Texture2D" path="res://icons/bot.svg" id="bot"]
+[ext_resource type="Script" path="res://carousel.gd" id="carousel"]
+
+[sub_resource type="StyleBoxFlat" id="mode"]
+bg_color = Color(0.169,0.157,0.439, 1)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
+corner_detail = 12
+content_margin_left = 18.0
+content_margin_top = 16.0
+content_margin_right = 18.0
+content_margin_bottom = 16.0
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.702, 0.278, 1)
+
+[sub_resource type="StyleBoxFlat" id="round"]
+bg_color = Color(1.000,0.702,0.278, 1)
+corner_radius_top_left = 50
+corner_radius_top_right = 50
+corner_radius_bottom_right = 50
+corner_radius_bottom_left = 50
+corner_detail = 12
+shadow_color = Color(1, 0.702, 0.278, 0.4)
+shadow_size = 14
+
+[node name="Home" type="VBoxContainer"]
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="Top" type="HBoxContainer" parent="."]
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Top"]
+size_flags_horizontal = 3
+theme_type_variation = &"Title"
+theme_override_font_sizes/font_size = 32
+text = "Noob Ducky"
+
+[node name="Chip" type="PanelContainer" parent="Top"]
+size_flags_vertical = 4
+theme_type_variation = &"Dark"
+
+[node name="Rank" type="Label" parent="Top/Chip"]
+theme_override_font_sizes/font_size = 15
+text = ""
+metadata/short = true
+
+[node name="Gap" type="Control" parent="."]
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Modes" type="HBoxContainer" parent="."]
+mouse_filter = 2
+script = ExtResource("carousel")
+theme_override_constants/separation = 10
+
+[node name="Before" type="Button" parent="Modes"]
+custom_minimum_size = Vector2(48, 120)
+size_flags_vertical = 4
+theme_type_variation = &"Paper"
+icon_alignment = 1
+
+[node name="Mode" type="PanelContainer" parent="Modes"]
+custom_minimum_size = Vector2(0, 150)
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_styles/panel = SubResource("mode")
+
+[node name="Row" type="HBoxContainer" parent="Modes/Mode"]
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Box" type="VBoxContainer" parent="Modes/Mode/Row"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Name" type="Label" parent="Modes/Mode/Row/Box"]
+theme_type_variation = &"Heavy"
+theme_override_font_sizes/font_size = 25
+text = ""
+metadata/fixed = true
+
+[node name="Hint" type="Label" parent="Modes/Mode/Row/Box"]
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 15
+text = ""
+
+[node name="Play" type="Button" parent="Modes/Mode/Row"]
+custom_minimum_size = Vector2(84, 84)
+size_flags_vertical = 4
+theme_override_constants/icon_max_width = 42
+theme_override_styles/normal = SubResource("round")
+theme_override_styles/hover = SubResource("round")
+theme_override_styles/pressed = SubResource("round")
+icon = ExtResource("play")
+icon_alignment = 1
+metadata/go = "ranked"
+
+[node name="After" type="Button" parent="Modes"]
+custom_minimum_size = Vector2(48, 120)
+size_flags_vertical = 4
+theme_type_variation = &"Paper"
+icon_alignment = 1
+
+[node name="Bottom" type="PanelContainer" parent="."]
+theme_type_variation = &"Dark"
+
+[node name="Row" type="HBoxContainer" parent="Bottom"]
+
+[node name="Board" type="Button" parent="Bottom/Row"]
+custom_minimum_size = Vector2(0, 60)
+size_flags_horizontal = 3
+theme_type_variation = &"Nav"
+theme_override_constants/icon_max_width = 26
+text = "Sıralama"
+icon = ExtResource("trophy")
+icon_alignment = 1
+vertical_icon_alignment = 0
+metadata/go = "board"
+
+[node name="Now" type="Button" parent="Bottom/Row"]
+custom_minimum_size = Vector2(0, 60)
+size_flags_horizontal = 3
+theme_type_variation = &"Nav"
+theme_override_constants/icon_max_width = 26
+text = "Oyna"
+icon = ExtResource("play")
+icon_alignment = 1
+vertical_icon_alignment = 0
+toggle_mode = true
+button_pressed = true
+mouse_filter = 2
+focus_mode = 0
+
+[node name="Friend" type="Button" parent="Bottom/Row"]
+custom_minimum_size = Vector2(0, 60)
+size_flags_horizontal = 3
+theme_type_variation = &"Nav"
+theme_override_constants/icon_max_width = 26
+text = "Arkadaş"
+icon = ExtResource("friends")
+icon_alignment = 1
+vertical_icon_alignment = 0
+metadata/go = "friend"
+
+[node name="Card" type="Button" parent="Bottom/Row"]
+custom_minimum_size = Vector2(0, 60)
+size_flags_horizontal = 3
+theme_type_variation = &"Nav"
+theme_override_constants/icon_max_width = 26
+text = "Ördeğim"
+icon = ExtResource("hat")
+icon_alignment = 1
+vertical_icon_alignment = 0
+metadata/go = "profile"

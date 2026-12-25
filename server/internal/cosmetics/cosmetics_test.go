@@ -23,6 +23,15 @@ func TestCatalog(t *testing.T) {
 			t.Errorf("%v was allowed", bad)
 		}
 	}
+	if got["theme"] == "" || got["versus"] == "" {
+		t.Errorf("no theme or VS background: %v", got)
+	}
+	if _, err := c.Dress(Loadout{"versus": "aurora"}, nil); err == nil {
+		t.Error("took a VS background that is for sale")
+	}
+	if _, err := c.Dress(Loadout{"versus": "aurora", "theme": "night"}, []Ref{{"versus", "aurora"}}); err != nil {
+		t.Error(err)
+	}
 	c.Items = append(c.Items, item{Ref{"hat", "crown"}, false})
 	if _, err := c.Dress(Loadout{"hat": "crown"}, nil); err == nil {
 		t.Error("wore an item without owning it")

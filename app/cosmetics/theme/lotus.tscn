@@ -1,0 +1,301 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://icons/trophy.svg" id="trophy"]
+[ext_resource type="Texture2D" path="res://icons/globe.svg" id="globe"]
+[ext_resource type="Texture2D" path="res://icons/friends.svg" id="friends"]
+[ext_resource type="Texture2D" path="res://icons/bot.svg" id="bot"]
+
+[sub_resource type="StyleBoxFlat" id="Ranked"]
+bg_color = Color(0.725,0.196,0.404, 1)
+corner_radius_top_left = 70
+corner_radius_top_right = 70
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 70
+corner_detail = 12
+shadow_color = Color(0.549, 0.157, 0.333, 0.2)
+shadow_size = 8
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="Online"]
+bg_color = Color(1.000,0.984,0.988, 1)
+corner_radius_top_left = 70
+corner_radius_top_right = 70
+corner_radius_bottom_right = 70
+corner_radius_bottom_left = 14
+corner_detail = 12
+shadow_color = Color(0.549, 0.157, 0.333, 0.2)
+shadow_size = 8
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="Friend"]
+bg_color = Color(1.000,0.984,0.988, 1)
+corner_radius_top_left = 70
+corner_radius_top_right = 14
+corner_radius_bottom_right = 70
+corner_radius_bottom_left = 70
+corner_detail = 12
+shadow_color = Color(0.549, 0.157, 0.333, 0.2)
+shadow_size = 8
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="Bot"]
+bg_color = Color(0.788,0.949,0.894, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 70
+corner_radius_bottom_right = 70
+corner_radius_bottom_left = 70
+corner_detail = 12
+shadow_color = Color(0.549, 0.157, 0.333, 0.2)
+shadow_size = 8
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="heart"]
+bg_color = Color(1.000,0.878,0.541, 1)
+corner_radius_top_left = 40
+corner_radius_top_right = 40
+corner_radius_bottom_right = 40
+corner_radius_bottom_left = 40
+corner_detail = 12
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(1, 0.984, 0.988, 1)
+
+[node name="Home" type="VBoxContainer"]
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="Top" type="HBoxContainer" parent="."]
+mouse_filter = 2
+
+[node name="Card" type="Button" parent="Top"]
+custom_minimum_size = Vector2(0, 56)
+accessibility_name = "Profilim"
+theme_type_variation = &"Paper"
+metadata/go = "profile"
+size_flags_horizontal = 3
+
+[node name="Row" type="VBoxContainer" parent="Top/Card"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_right = -20.0
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="Name" type="Label" parent="Top/Card/Row"]
+theme_override_font_sizes/font_size = 19
+text = ""
+
+[node name="Rank" type="Label" parent="Top/Card/Row"]
+theme_override_font_sizes/font_size = 14
+text = ""
+
+[node name="Space" type="Control" parent="Top"]
+custom_minimum_size = Vector2(60, 0)
+mouse_filter = 2
+
+[node name="Board" type="Button" parent="Top"]
+custom_minimum_size = Vector2(56, 56)
+theme_type_variation = &"Paper"
+accessibility_name = "Dünya sıralaması"
+icon = ExtResource("trophy")
+icon_alignment = 1
+metadata/go = "board"
+
+[node name="Gap" type="Control" parent="."]
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Flower" type="Control" parent="."]
+custom_minimum_size = Vector2(0, 254)
+mouse_filter = 2
+
+[node name="Grid" type="GridContainer" parent="Flower"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+columns = 2
+
+[node name="Ranked" type="Button" parent="Flower/Grid"]
+custom_minimum_size = Vector2(0, 122)
+size_flags_horizontal = 3
+accessibility_name = "Dereceli"
+theme_override_styles/normal = SubResource("Ranked")
+theme_override_styles/hover = SubResource("Ranked")
+theme_override_styles/pressed = SubResource("Ranked")
+metadata/go = "ranked"
+
+[node name="Box" type="VBoxContainer" parent="Flower/Grid/Ranked"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 26.0
+offset_right = -26.0
+mouse_filter = 2
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="Icon" type="TextureRect" parent="Flower/Grid/Ranked/Box"]
+modulate = Color(1, 1, 1, 1)
+custom_minimum_size = Vector2(30, 30)
+size_flags_horizontal = 0
+mouse_filter = 2
+texture = ExtResource("trophy")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Flower/Grid/Ranked/Box"]
+theme_type_variation = &"Heavy"
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 0
+text = "Dereceli"
+
+[node name="Hint" type="Label" parent="Flower/Grid/Ranked/Box"]
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 0
+text = "Lig puanı kazan"
+
+[node name="Online" type="Button" parent="Flower/Grid"]
+custom_minimum_size = Vector2(0, 122)
+size_flags_horizontal = 3
+accessibility_name = "Online"
+theme_override_styles/normal = SubResource("Online")
+theme_override_styles/hover = SubResource("Online")
+theme_override_styles/pressed = SubResource("Online")
+metadata/go = "online"
+
+[node name="Box" type="VBoxContainer" parent="Flower/Grid/Online"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 26.0
+offset_right = -26.0
+mouse_filter = 2
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="Icon" type="TextureRect" parent="Flower/Grid/Online/Box"]
+modulate = Color(0.11, 0.369, 0.329, 1)
+custom_minimum_size = Vector2(30, 30)
+size_flags_horizontal = 8
+mouse_filter = 2
+texture = ExtResource("globe")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Flower/Grid/Online/Box"]
+theme_type_variation = &"Heavy"
+theme_override_colors/font_color = Color(0.11, 0.369, 0.329, 1)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 2
+text = "Online"
+
+[node name="Hint" type="Label" parent="Flower/Grid/Online/Box"]
+theme_override_colors/font_color = Color(0.11, 0.369, 0.329, 1)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+text = "Hemen rakip bul"
+
+[node name="Friend" type="Button" parent="Flower/Grid"]
+custom_minimum_size = Vector2(0, 122)
+size_flags_horizontal = 3
+accessibility_name = "Arkadaş"
+theme_override_styles/normal = SubResource("Friend")
+theme_override_styles/hover = SubResource("Friend")
+theme_override_styles/pressed = SubResource("Friend")
+metadata/go = "friend"
+
+[node name="Box" type="VBoxContainer" parent="Flower/Grid/Friend"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 26.0
+offset_right = -26.0
+mouse_filter = 2
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="Icon" type="TextureRect" parent="Flower/Grid/Friend/Box"]
+modulate = Color(0.11, 0.369, 0.329, 1)
+custom_minimum_size = Vector2(30, 30)
+size_flags_horizontal = 0
+mouse_filter = 2
+texture = ExtResource("friends")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Flower/Grid/Friend/Box"]
+theme_type_variation = &"Heavy"
+theme_override_colors/font_color = Color(0.11, 0.369, 0.329, 1)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 0
+text = "Arkadaş"
+
+[node name="Hint" type="Label" parent="Flower/Grid/Friend/Box"]
+theme_override_colors/font_color = Color(0.11, 0.369, 0.329, 1)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 0
+text = "Linkle davet et"
+
+[node name="Bot" type="Button" parent="Flower/Grid"]
+custom_minimum_size = Vector2(0, 122)
+size_flags_horizontal = 3
+accessibility_name = "Bot"
+theme_override_styles/normal = SubResource("Bot")
+theme_override_styles/hover = SubResource("Bot")
+theme_override_styles/pressed = SubResource("Bot")
+metadata/go = "bot"
+
+[node name="Box" type="VBoxContainer" parent="Flower/Grid/Bot"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 26.0
+offset_right = -26.0
+mouse_filter = 2
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="Icon" type="TextureRect" parent="Flower/Grid/Bot/Box"]
+modulate = Color(0.11, 0.369, 0.329, 1)
+custom_minimum_size = Vector2(30, 30)
+size_flags_horizontal = 8
+mouse_filter = 2
+texture = ExtResource("bot")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Flower/Grid/Bot/Box"]
+theme_type_variation = &"Heavy"
+theme_override_colors/font_color = Color(0.11, 0.369, 0.329, 1)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 2
+text = "Bot"
+
+[node name="Hint" type="Label" parent="Flower/Grid/Bot/Box"]
+theme_override_colors/font_color = Color(0.11, 0.369, 0.329, 1)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2
+text = "Rahatça çalış"
+
+[node name="Heart" type="Panel" parent="Flower"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -28.0
+offset_top = -28.0
+offset_right = 28.0
+offset_bottom = 28.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("heart")

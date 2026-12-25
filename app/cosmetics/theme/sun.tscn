@@ -1,0 +1,123 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://icons/trophy.svg" id="trophy"]
+[ext_resource type="Texture2D" path="res://icons/hat.svg" id="hat"]
+[ext_resource type="Texture2D" path="res://icons/globe.svg" id="globe"]
+[ext_resource type="Texture2D" path="res://icons/friends.svg" id="friends"]
+[ext_resource type="Texture2D" path="res://icons/bot.svg" id="bot"]
+[ext_resource type="PackedScene" path="res://face.tscn" id="face"]
+
+[node name="Home" type="VBoxContainer"]
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="Top" type="HBoxContainer" parent="."]
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Top"]
+size_flags_horizontal = 3
+theme_type_variation = &"Title"
+theme_override_font_sizes/font_size = 32
+text = "Noob Ducky"
+
+[node name="Board" type="Button" parent="Top"]
+custom_minimum_size = Vector2(52, 50)
+accessibility_name = "Dünya sıralaması"
+icon = ExtResource("trophy")
+icon_alignment = 1
+metadata/go = "board"
+
+[node name="Gap" type="Control" parent="."]
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Card" type="Button" parent="."]
+custom_minimum_size = Vector2(0, 68)
+accessibility_name = "Profilim"
+theme_type_variation = &"Paper"
+metadata/go = "profile"
+
+[node name="Row" type="HBoxContainer" parent="Card"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_right = -16.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Face" parent="Card/Row" instance=ExtResource("face")]
+across = 50
+
+[node name="Box" type="VBoxContainer" parent="Card/Row"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 1
+
+[node name="Name" type="Label" parent="Card/Row/Box"]
+theme_override_font_sizes/font_size = 19
+text = ""
+
+[node name="Rank" type="Label" parent="Card/Row/Box"]
+theme_override_font_sizes/font_size = 14
+text = ""
+
+[node name="Bar" type="ProgressBar" parent="Card/Row/Box"]
+custom_minimum_size = Vector2(0, 8)
+mouse_filter = 2
+show_percentage = false
+
+[node name="Hat" type="TextureRect" parent="Card/Row"]
+custom_minimum_size = Vector2(26, 26)
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("hat")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Ranked" type="Button" parent="."]
+custom_minimum_size = Vector2(0, 70)
+theme_override_font_sizes/font_size = 26
+text = "Dereceli oyna"
+metadata/go = "ranked"
+
+[node name="Tiles" type="HBoxContainer" parent="."]
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Online" type="Button" parent="Tiles"]
+custom_minimum_size = Vector2(0, 86)
+size_flags_horizontal = 3
+theme_type_variation = &"Paper"
+theme_override_font_sizes/font_size = 16
+theme_override_constants/icon_max_width = 32
+text = "Online"
+icon = ExtResource("globe")
+icon_alignment = 1
+vertical_icon_alignment = 0
+metadata/go = "online"
+
+[node name="Friend" type="Button" parent="Tiles"]
+custom_minimum_size = Vector2(0, 86)
+size_flags_horizontal = 3
+theme_type_variation = &"Paper"
+theme_override_font_sizes/font_size = 16
+theme_override_constants/icon_max_width = 32
+text = "Arkadaş"
+icon = ExtResource("friends")
+icon_alignment = 1
+vertical_icon_alignment = 0
+metadata/go = "friend"
+
+[node name="Bot" type="Button" parent="Tiles"]
+custom_minimum_size = Vector2(0, 86)
+size_flags_horizontal = 3
+theme_type_variation = &"Paper"
+theme_override_font_sizes/font_size = 16
+theme_override_constants/icon_max_width = 32
+text = "Bot"
+icon = ExtResource("bot")
+icon_alignment = 1
+vertical_icon_alignment = 0
+metadata/go = "bot"
