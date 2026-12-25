@@ -35,6 +35,8 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
   - Bağlantı noktaları: `socket_hat`, `socket_neck`.
   - Malzeme adları: `body`, `wing` (renk bunlara uygulanır).
   - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`.
+  - Bu şartları `app/tests/check.gd` denetler.
+- Uygulamada her eşya bir sahnedir: `app/cosmetics/<yuva>/<id>.scn`. Renk yalnızca listedeki iki değerdir.
 - Şapkalar bir kez yapılır, bu şartlara uyan her ördeğe takılır. Büyük kafalı bir ördek için ölçek, bağlantı noktasında ayarlanır.
 
 ## Yaklaşımlar
@@ -69,10 +71,17 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 | `GET /v1/rooms/{kod}/stream` | Maçı canlı izler |
 | `POST /v1/rooms/{kod}/moves` | Hamle yapar |
 
+## Uygulama
+
+- `app/` bir Godot 4.7 projesidir, çizim için Compatibility (OpenGL) kullanır. Dikey ekran.
+- Bota karşı maç telefonda, internetsiz oynanır. Bu maçta hamle süresi yoktur. Kurallar bu yüzden `app/duel.gd` içinde de var; asıl kaynak `server/internal/duel`.
+- Online maçta kurallara yalnızca sunucu karar verir.
+- Modeller koddan üretilir: `app/tools/bake.gd`.
+
 ## Sıra
 
 1. ~~Sunucu: kurallar, bot, arkadaş odası, süre, yeniden bağlanma, kozmetik listesi~~
-2. Uygulama: 3D gölet, parçalı ördek, bota karşı maç; ardından gerçek telefonda reklam ve satın alma kontrolü
+2. Uygulama: ~~3D gölet, parçalı ördek, bota karşı maç~~; ardından gerçek telefonda reklam ve satın alma kontrolü
 3. Uygulamada arkadaşla maç
 4. Rastgele eşleşme (rakip çıkmazsa bot gelir ve bot olduğu yazar), kalıcı hesap ve veritabanı
 5. Kupa puanı, kozmetik mağazası, ödüllü reklam, ses, yayın
