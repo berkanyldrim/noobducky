@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/berkanyldrim/noobducky/server/internal/cosmetics"
 	"github.com/berkanyldrim/noobducky/server/internal/match"
@@ -106,5 +107,25 @@ func TestSessionsExpire(t *testing.T) {
 	storetest.Exec(t, db, `UPDATE sessions SET used_at = now() - interval '61 days'`)
 	if _, err := s.Session(ctx, token); !errors.Is(err, store.ErrNoPlayer) {
 		t.Fatal(err)
+	}
+}
+
+func TestPlaceMatchesTheLeaderboard(t *testing.T) {
+	s, url := storetest.NewURL(t)
+	storetest.Exec(t, url, `INSERT INTO players (id, username, username_key, name, league, points, played, won)
+		SELECT 'p' || i, 'u' || i, 'u' || i, 'x', i % 3, i % 7, 5, i % 2 FROM generate_series(1, 90) i`)
+	top, err := s.Top(t.Context(), 100)
+	if err != nil || len(top) != 90 {
+		t.Fatal(len(top), err)
+	}
+	for _, want := range top {
+		if p, err := s.Player(t.Context(), want.ID); err != nil || p.Place != want.Place {
+			t.Fatalf("%s is %d, the leaderboard says %d (%v)", p.ID, p.Place, want.Place, err)
+		}
+	}
+	s.Fresh = time.Hour // the others' scores are old, one's own is not
+	storetest.Exec(t, url, `UPDATE players SET league = 4 WHERE id = $1`, top[80].ID)
+	if p, err := s.Player(t.Context(), top[80].ID); err != nil || p.Place != 1 {
+		t.Fatal(p.Place, err)
 	}
 }

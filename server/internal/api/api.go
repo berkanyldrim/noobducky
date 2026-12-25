@@ -19,6 +19,7 @@ import (
 	"github.com/berkanyldrim/noobducky/server/internal/match"
 	"github.com/berkanyldrim/noobducky/server/internal/oidc"
 	"github.com/berkanyldrim/noobducky/server/internal/store"
+	"github.com/berkanyldrim/noobducky/server/internal/words"
 )
 
 const (
@@ -42,6 +43,7 @@ type Config struct {
 	Mail      mail.Sender         // nil: no sign-up by e-mail and no new passwords
 	Providers map[string]Verifier // by name, "google" and "apple"
 	Links     map[string]string   // files under /.well-known that tie invite links to the app
+	Reports   string              // address that hears of reported chats; without it they only wait in the database
 }
 
 // New builds the handler.
@@ -58,11 +60,17 @@ func New(hub *match.Hub, looks *cosmetics.Catalog, players *store.Store, c Confi
 	m.HandleFunc("POST /v1/auth/logout", s.logout)
 	m.HandleFunc("GET /v1/me", s.player(s.me))
 	m.HandleFunc("PUT /v1/me", s.player(s.edit))
+	m.HandleFunc("DELETE /v1/me", s.player(s.erase))
+	m.HandleFunc("GET /v1/blocks", s.player(s.blocks))
+	m.HandleFunc("DELETE /v1/blocks/{username}", s.player(s.unblock))
 	m.HandleFunc("GET /v1/leaderboard", s.player(s.leaderboard))
 	m.HandleFunc("POST /v1/rooms", s.player(s.open))
 	m.HandleFunc("POST /v1/rooms/{code}/join", s.player(s.join))
 	m.HandleFunc("POST /v1/rooms/{code}/moves", s.player(s.move))
 	m.HandleFunc("POST /v1/rooms/{code}/leave", s.player(s.leave))
+	m.HandleFunc("POST /v1/rooms/{code}/say", s.player(s.say))
+	m.HandleFunc("POST /v1/rooms/{code}/block", s.player(s.block))
+	m.HandleFunc("POST /v1/rooms/{code}/report", s.player(s.report))
 	m.HandleFunc("GET /v1/rooms/{code}/stream", s.player(s.stream))
 	m.HandleFunc("GET /j/{code}", s.invite)
 	m.HandleFunc("GET /.well-known/{file}", s.link)
@@ -88,6 +96,7 @@ func fail(w http.ResponseWriter, err error, room *match.Room) {
 	}{
 		{match.ErrNoRoom, 404, "no_room"}, {match.ErrNotHere, 403, "not_in_room"}, {match.ErrFull, 409, "room_full"},
 		{match.ErrBusy, 409, "in_match"}, {match.ErrStale, 409, "stale"}, {match.ErrIllegal, 422, "illegal_move"},
+		{match.ErrText, 422, "bad_text"}, {match.ErrQuiet, 403, "no_chat"}, {store.ErrMismatch, 422, "wrong_name"},
 		{match.ErrCrowd, 503, "server_full"}, {cosmetics.ErrLoadout, 422, "bad_loadout"},
 		{store.ErrNoPlayer, 401, "signed_out"}, {store.ErrCode, 422, "bad_code"}, {store.ErrUsername, 422, "bad_username"},
 		{store.ErrTaken, 409, "username_taken"}, {store.ErrSignUp, 404, "sign_up_needed"}, {oidc.ErrInvalid, 401, "bad_sign_in"},
@@ -165,7 +174,7 @@ func (s *server) me(w http.ResponseWriter, r *http.Request, id string) {
 func cleanName(name string) (string, bool) {
 	name = strings.TrimSpace(name)
 	n := utf8.RuneCountInString(name)
-	return name, n > 0 && n <= maxName && !strings.ContainsFunc(name, func(c rune) bool { return !unicode.IsPrint(c) })
+	return name, n > 0 && n <= maxName && !words.Rude(name) && !strings.ContainsFunc(name, func(c rune) bool { return !unicode.IsPrint(c) })
 }
 
 func (s *server) edit(w http.ResponseWriter, r *http.Request, id string) {
@@ -227,7 +236,7 @@ func (s *server) seat(w http.ResponseWriter, r *http.Request, id string) (match.
 		return match.Player{}, false
 	}
 	rank := p.Rank()
-	return match.Player{ID: id, Name: p.Username, Loadout: p.Loadout, Rank: &rank, Place: p.Place}, true
+	return match.Player{ID: id, Name: p.Username, Loadout: p.Loadout, Rank: &rank, Place: p.Place, Muted: p.Muted, Avoid: p.Avoid}, true
 }
 
 func (s *server) open(w http.ResponseWriter, r *http.Request, id string) {

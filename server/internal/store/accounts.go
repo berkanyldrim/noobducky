@@ -18,6 +18,7 @@ import (
 
 	"github.com/berkanyldrim/noobducky/server/internal/auth"
 	"github.com/berkanyldrim/noobducky/server/internal/oidc"
+	"github.com/berkanyldrim/noobducky/server/internal/words"
 )
 
 var (
@@ -66,7 +67,7 @@ func usernameKey(name string) string {
 	return key
 }
 
-func (n NewPlayer) Valid() bool { return usernameKey(n.Username) != "" }
+func (n NewPlayer) Valid() bool { return usernameKey(n.Username) != "" && !words.Rude(n.Username) }
 
 func hashCode(email string, p Purpose, code string) []byte {
 	sum := sha256.Sum256([]byte(string(p) + ":" + email + ":" + code))
@@ -128,11 +129,11 @@ func (s *Store) useCode(ctx context.Context, email string, p Purpose, code strin
 
 // Register opens an account for the address the code was sent to.
 func (s *Store) Register(ctx context.Context, email, code, password string, n NewPlayer) (token string, err error) {
+	hash, err := auth.HashPassword(password) // slow, so not while holding the database
+	if err != nil {
+		return "", err
+	}
 	err = s.useCode(ctx, email, SignUp, code, func(tx pgx.Tx) error {
-		hash, err := auth.HashPassword(password)
-		if err != nil {
-			return err
-		}
 		id, err := create(ctx, tx, n, &email, &hash)
 		if conflict(err) == "email_taken" {
 			return ErrCode // opened with Google or Apple since the code was sent
@@ -147,13 +148,13 @@ func (s *Store) Register(ctx context.Context, email, code, password string, n Ne
 
 // ResetPassword sets a new password with a code, and signs every device out.
 func (s *Store) ResetPassword(ctx context.Context, email, code, password string) (token string, err error) {
+	hash, err := auth.HashPassword(password) // slow, so not while holding the database
+	if err != nil {
+		return "", err
+	}
 	err = s.useCode(ctx, email, Reset, code, func(tx pgx.Tx) error {
-		hash, err := auth.HashPassword(password)
-		if err != nil {
-			return err
-		}
 		var id string
-		err = tx.QueryRow(ctx, `UPDATE players SET password_hash = $2 WHERE email = $1 RETURNING id`, email, hash).Scan(&id)
+		err := tx.QueryRow(ctx, `UPDATE players SET password_hash = $2 WHERE email = $1 RETURNING id`, email, hash).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrCode
 		}
@@ -221,7 +222,7 @@ func owner(ctx context.Context, tx pgx.Tx, provider string, who oidc.Identity, n
 
 func create(ctx context.Context, tx pgx.Tx, n NewPlayer, email, hash *string) (string, error) {
 	key := usernameKey(n.Username)
-	if key == "" {
+	if !n.Valid() {
 		return "", ErrUsername
 	}
 	id := rand.Text()

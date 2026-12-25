@@ -21,6 +21,11 @@ const PROBLEMS := {
 	"bad_name": "Profil ismini yaz (en fazla 16 karakter).",
 	"no_room": "Bu kodla açık bir oda yok.",
 	"room_full": "Bu oda dolu.",
+	"no_chat": "Bu maçta sohbet kapalı.",
+	"bad_text": "Mesajın gönderilemedi, kısaltıp tekrar dene.",
+	"stale": "Artık yapılamıyor, maç ilerledi.",
+	"wrong_name": "Ördeğinin adı bu değil.",
+	"in_match": "Önce süren maçını bitir.",
 	"server_full": "Sunucu şu an dolu, birazdan tekrar dene.",
 }
 
@@ -31,6 +36,7 @@ const STEPS := {
 	"login": {"title": "Giriş yap", "hint": "", "fields": ["Email", "Password"], "go": "Giriş yap", "left": ["Kayıt ol", "signup"], "right": ["Şifremi unuttum", "forgot"]},
 	"forgot": {"title": "Şifremi unuttum", "hint": "Hesabının e-postasını yaz, yeni şifre için kod gönderelim.", "fields": ["Email"], "go": "Kod gönder", "left": ["Giriş yap", "login"]},
 	"reset": {"title": "Yeni şifre", "hint": "%s adresinde bir hesap varsa kod gönderdik. Kodu ve yeni şifreni yaz.", "fields": ["MailCode", "Password"], "go": "Şifreyi değiştir"},
+	"delete": {"title": "Hesabı sil", "hint": "Hesabın, puanların ve eşyaların kalıcı olarak silinir, geri alınamaz. Onaylamak için ördeğinin adını yaz: %s", "fields": ["Username"], "go": "Hesabı kalıcı olarak sil"},
 }
 const RESEND_MS := 60_000 ## the server sends no second code before
 
@@ -61,6 +67,10 @@ func _ready() -> void:
 			show_sheet(%Home)
 		else:
 			sign_in_first(Callable()))
+	%Blocks.pressed.connect(open_blocks)
+	%Delete.pressed.connect(func() -> void:
+		show_sheet(%AccountSheet)
+		_account_step("delete"))
 	%AccountGo.pressed.connect(_account_go)
 	%Left.pressed.connect(func() -> void: _account_step(STEPS[_step].left[1]))
 	%Right.pressed.connect(_account_right)
@@ -282,6 +292,8 @@ func open_profile() -> void:
 	%Duck.visible = p.username != ""
 	%Account.text = "Çıkış yap" if Online.token else "Giriş yap ya da kayıt ol"
 	%Account.visible = Online.url != ""
+	%Blocks.visible = Online.token != ""
+	%Delete.visible = Online.token != ""
 	%Stats.text = "%d maç · %d galibiyet" % [p.played, p.won]
 	_wearing = Duck.catalog()["default"].merged(p.loadout, true)
 	%Dress.button_pressed = true
@@ -390,11 +402,13 @@ func _account_step(step: String) -> void:
 	var s: Dictionary = STEPS[step]
 	say("")
 	%AccountTitle.text = s.title
-	%AccountHint.text = s.hint % %Email.text if "%s" in s.hint else s.hint
+	%AccountHint.text = s.hint % (Online.profile.username if step == "delete" else %Email.text) if "%s" in s.hint else s.hint
 	%AccountHint.visible = s.hint != ""
 	%Password.text = ""
 	%Password.placeholder_text = "Şifre" if step == "login" else "Şifre (en az 8 karakter)"
 	%MailCode.text = ""
+	if step == "delete":
+		%Username.text = ""
 	for field in ["Email", "MailCode", "Username", "ProfileName", "Password"]:
 		get_node("%" + field).visible = field in s.fields
 	%AccountGo.text = s.go
@@ -423,8 +437,25 @@ func _account_go() -> void:
 			_sign_in("login", {"email": email, "password": %Password.text})
 		"register":
 			_sign_in("register", {"email": email, "code": %MailCode.text, "password": %Password.text, "username": %Username.text.strip_edges(), "name": %ProfileName.text.strip_edges()})
+		"delete":
+			_erase()
 		"reset":
 			_sign_in("reset", {"email": email, "code": %MailCode.text, "password": %Password.text})
+
+
+func _erase() -> void:
+	if %AccountGo.disabled:
+		return
+	%AccountGo.disabled = true
+	var wrong := await Online.erase(%Username.text.strip_edges())
+	%AccountGo.disabled = false
+	if wrong:
+		say(PROBLEMS.get(wrong, "Bir sorun oldu, tekrar dene."))
+		return
+	%Username.text = ""
+	show_sheet(%Home)
+	look_changed.emit(Duck.catalog()["default"])
+	say("Hesabın silindi.")
 
 
 func _send_code(purpose: String, next: String) -> void:
@@ -467,13 +498,10 @@ func open_leaderboard() -> void:
 	if Online.url and not Online.token:
 		sign_in_first(open_leaderboard)
 		return
-	show_sheet(%Board)
-	for c in %Rows.get_children():
-		c.free()
-	%BoardNote.text = "Yükleniyor…"
-	%BoardNote.show()
+	_open_board("Dünya sıralaması")
+	var id := _asking
 	var res := await Online.leaderboard()
-	if not %Board.visible or %Rows.get_child_count():
+	if not %Board.visible or id != _asking:
 		return
 	if res.status != 200:
 		%BoardNote.text = PROBLEMS.offline
@@ -486,6 +514,40 @@ func open_leaderboard() -> void:
 		_add_row(p)
 	if not listed and Online.profile.place and Online.profile.played:
 		_add_row(Online.profile.merged({"you": true}))
+
+
+func _open_board(title: String) -> void:
+	show_sheet(%Board)
+	_asking += 1
+	%BoardTitle.text = title
+	for c in %Rows.get_children():
+		c.queue_free() # not at once: one of them may have been tapped just now
+	%BoardNote.text = "Yükleniyor…"
+	%BoardNote.show()
+
+
+## The players this one has blocked; a tap lets one back.
+func open_blocks() -> void:
+	_open_board("Engellediklerin")
+	var id := _asking
+	var res := await Online.blocks()
+	if not %Board.visible or id != _asking:
+		return
+	if res.status != 200:
+		%BoardNote.text = PROBLEMS.offline
+		return
+	%BoardNote.text = "Engeli kaldırmak için ada dokun." if res.body.blocks else "Kimseyi engellemedin."
+	for called: String in res.body.blocks:
+		var b := Button.new()
+		b.theme_type_variation = "Chip"
+		b.text = called
+		b.custom_minimum_size.y = 46
+		b.pressed.connect(func() -> void:
+			b.disabled = true
+			await Online.unblock(called)
+			if %Board.visible and id == _asking:
+				open_blocks())
+		%Rows.add_child(b)
 
 
 func _add_row(p: Dictionary) -> void:

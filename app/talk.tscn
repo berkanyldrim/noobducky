@@ -1,0 +1,177 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://talk.gd" id="talk"]
+[ext_resource type="Texture2D" path="res://icons/send.svg" id="send"]
+[ext_resource type="Texture2D" path="res://emotes/hi.svg" id="hi"]
+
+[node name="Talk" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("talk")
+
+[node name="Mine" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+mouse_filter = 2
+theme_type_variation = &"Bubble"
+
+[node name="Text" type="Label" parent="Mine"]
+autowrap_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 16
+
+[node name="Face" type="TextureRect" parent="Mine"]
+custom_minimum_size = Vector2(60, 60)
+mouse_filter = 2
+texture = ExtResource("hi")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Theirs" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+mouse_filter = 2
+theme_type_variation = &"Bubble"
+
+[node name="Text" type="Label" parent="Theirs"]
+autowrap_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 16
+
+[node name="Face" type="TextureRect" parent="Theirs"]
+custom_minimum_size = Vector2(60, 60)
+mouse_filter = 2
+texture = ExtResource("hi")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Emotes" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+grow_vertical = 0
+theme_type_variation = &"Sheet"
+
+[node name="Faces" type="GridContainer" parent="Emotes"]
+unique_name_in_owner = true
+columns = 4
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
+[node name="Chat" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+grow_vertical = 0
+theme_type_variation = &"Sheet"
+
+[node name="Box" type="VBoxContainer" parent="Chat"]
+theme_override_constants/separation = 6
+
+[node name="Head" type="HBoxContainer" parent="Chat/Box"]
+
+[node name="Title" type="Label" parent="Chat/Box/Head"]
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 20
+text = "Sohbet"
+
+[node name="Close" type="Button" parent="Chat/Box/Head"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 44)
+theme_type_variation = &"Plain"
+text = "Kapat"
+
+[node name="Rules" type="VBoxContainer" parent="Chat/Box"]
+unique_name_in_owner = true
+theme_override_constants/separation = 8
+
+[node name="Text" type="Label" parent="Chat/Box/Rules"]
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Rakibine nazik davran: küfür, hakaret ve tehdit yasak. Telefon, adres gibi bilgilerini kimseye yazma.
+
+Yazdıkların maç bitince silinir. Bir oyuncu şikâyet ederse o maçın yazışması incelenmek için 90 gün saklanır ve kurala uymayanın sohbeti kapatılır."
+
+[node name="Agree" type="Button" parent="Chat/Box/Rules"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+text = "Kabul ediyorum"
+
+[node name="Room" type="VBoxContainer" parent="Chat/Box"]
+unique_name_in_owner = true
+theme_override_constants/separation = 6
+
+[node name="Scroll" type="ScrollContainer" parent="Chat/Box/Room"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 170)
+horizontal_scroll_mode = 0
+
+[node name="Lines" type="VBoxContainer" parent="Chat/Box/Room/Scroll"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+size_flags_vertical = 3
+alignment = 2
+theme_override_constants/separation = 5
+
+[node name="Gone" type="Label" parent="Chat/Box/Room"]
+unique_name_in_owner = true
+visible = false
+horizontal_alignment = 1
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Maç bitti, sohbet silindi."
+
+[node name="Note" type="Label" parent="Chat/Box/Room"]
+unique_name_in_owner = true
+visible = false
+horizontal_alignment = 1
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 15
+
+[node name="Write" type="HBoxContainer" parent="Chat/Box/Room"]
+unique_name_in_owner = true
+theme_override_constants/separation = 8
+
+[node name="Line" type="LineEdit" parent="Chat/Box/Room/Write"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+max_length = 80
+placeholder_text = "Bir şey yaz"
+accessibility_name = "Mesajın"
+keep_editing_on_text_submit = true
+
+[node name="Send" type="Button" parent="Chat/Box/Room/Write"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 48)
+accessibility_name = "Gönder"
+icon = ExtResource("send")
+icon_alignment = 1
+expand_icon = true
+
+[node name="Trouble" type="HBoxContainer" parent="Chat/Box/Room"]
+
+[node name="Block" type="Button" parent="Chat/Box/Room/Trouble"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Plain"
+theme_override_font_sizes/font_size = 15
+text = "Engelle"
+
+[node name="Report" type="Button" parent="Chat/Box/Room/Trouble"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Plain"
+theme_override_font_sizes/font_size = 15
+text = "Şikâyet et"

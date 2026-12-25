@@ -7,6 +7,9 @@
 [ext_resource type="PackedScene" path="res://versus.tscn" id="versus"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="water"]
 [ext_resource type="Texture2D" path="res://icons/back.svg" id="back"]
+[ext_resource type="Texture2D" path="res://icons/smile.svg" id="smile"]
+[ext_resource type="Texture2D" path="res://icons/chat.svg" id="chat"]
+[ext_resource type="PackedScene" path="res://talk.tscn" id="talk"]
 [ext_resource type="PackedScene" path="res://models/garden.scn" id="garden"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_look"]
@@ -37,6 +40,18 @@ shader = ExtResource("water")
 size = Vector2(7.94, 7.94)
 
 [sub_resource type="ButtonGroup" id="levels"]
+
+[sub_resource type="StyleBoxFlat" id="dot"]
+bg_color = Color(0.93, 0.2, 0.24, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [node name="Main" type="Node3D"]
 script = ExtResource("main")
@@ -209,7 +224,20 @@ text = "○ CUP!"
 [node name="Card" type="PanelContainer" parent="Panels/Low"]
 theme_type_variation = &"Card"
 
-[node name="Message" type="Label" parent="Panels/Low/Card"]
+[node name="Row" type="HBoxContainer" parent="Panels/Low/Card"]
+theme_override_constants/separation = 2
+
+[node name="EmoteButton" type="Button" parent="Panels/Low/Card/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 48)
+theme_type_variation = &"Plain"
+accessibility_name = "İfade gönder"
+icon = ExtResource("smile")
+icon_alignment = 1
+expand_icon = true
+
+[node name="Message" type="Label" parent="Panels/Low/Card/Row"]
+size_flags_horizontal = 3
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 horizontal_alignment = 1
@@ -217,6 +245,26 @@ vertical_alignment = 1
 autowrap_mode = 2
 theme_override_font_sizes/font_size = 18
 text = ""
+
+[node name="ChatButton" type="Button" parent="Panels/Low/Card/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 48)
+theme_type_variation = &"Plain"
+accessibility_name = "Sohbet"
+icon = ExtResource("chat")
+icon_alignment = 1
+expand_icon = true
+
+[node name="Dot" type="Panel" parent="Panels/Low/Card/Row/ChatButton"]
+visible = false
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -16.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 16.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("dot")
 
 [node name="Next" type="Button" parent="Panels/Low"]
 unique_name_in_owner = true
@@ -277,6 +325,9 @@ theme_override_constants/shadow_offset_y = 8
 theme_override_constants/shadow_outline_size = 14
 theme_override_font_sizes/font_size = 96
 text = "CUP!"
+
+[node name="Talk" parent="Panels" instance=ExtResource("talk")]
+unique_name_in_owner = true
 
 [node name="Screens" type="CanvasLayer" parent="."]
 

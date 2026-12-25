@@ -197,7 +197,7 @@ func TestRankedSeek(t *testing.T) {
 		}
 		time.Sleep(time.Hour)
 		synctest.Wait()
-		if len(h.rooms)+len(h.player)+len(h.queue) != 0 {
+		if len(h.rooms)+len(h.player)+len(h.queue[Ranked]) != 0 {
 			t.Fatal("rooms were kept", h.rooms, h.player, h.queue)
 		}
 	})

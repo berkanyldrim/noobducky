@@ -59,6 +59,20 @@ func PasswordChanged(to, name string) Mail {
 		After: "Bunu sen yapmadıysan oyunda \"Şifremi unuttum\" diyerek hemen yeni bir şifre belirle."}
 }
 
+// Deleted confirms that an account is gone.
+func Deleted(to, name string) Mail {
+	return Mail{To: to, Subject: "Noob Ducky hesabın silindi", Hello: "Hoşça kal " + name + "!",
+		Text:  "Hesabın ve ona ait her şey silindi: profilin, puanların, eşyaların.",
+		After: "İstersen aynı adresle yeni bir hesap açabilirsin."}
+}
+
+// Reported tells the operator that a chat waits to be judged.
+func Reported(to string, report int64, by, about string) Mail {
+	return Mail{To: to, Subject: fmt.Sprintf("Noob Ducky sohbet şikâyeti #%d", report), Hello: "Yeni bir sohbet şikâyeti var.",
+		Text:  fmt.Sprintf("%s, %s adlı oyuncuyu şikâyet etti. Yazışma veritabanında, reports tablosunun %d numaralı satırında.", by, about, report),
+		After: "Ne yapılacağı docs/DESIGN.md içinde, \"Şikâyetler\" başlığında."}
+}
+
 const footer = "Bu e-postayı Noob Ducky hesabınla ilgili olduğu için aldın. Noob Ducky sana hiçbir zaman şifreni veya kodunu sormaz."
 
 func (m Mail) plain() string {

@@ -9,6 +9,7 @@
 //	ORDEK_SMTP_ADDR     mail server, host:port, for sign-up and new passwords
 //	ORDEK_SMTP_FROM     sender, "Noob Ducky <no-reply@example.com>"
 //	ORDEK_SMTP_USER, ORDEK_SMTP_PASSWORD
+//	ORDEK_REPORTS_TO    address that is told when a player reports a chat
 //	ORDEK_GOOGLE_CLIENT_IDS, ORDEK_APPLE_CLIENT_IDS
 //	                    apps whose sign-ins are taken, comma-separated
 //	ORDEK_ANDROID_CERTS SHA-256 fingerprints of the Android signing keys,
@@ -48,7 +49,7 @@ func list(env string) []string {
 }
 
 func config() api.Config {
-	c := api.Config{Providers: map[string]api.Verifier{}, Links: api.Links(list("ORDEK_ANDROID_CERTS"), os.Getenv("ORDEK_APPLE_APP_ID"))}
+	c := api.Config{Reports: os.Getenv("ORDEK_REPORTS_TO"), Providers: map[string]api.Verifier{}, Links: api.Links(list("ORDEK_ANDROID_CERTS"), os.Getenv("ORDEK_APPLE_APP_ID"))}
 	if addr := os.Getenv("ORDEK_SMTP_ADDR"); addr != "" {
 		c.Mail = mail.SMTP{Addr: addr, From: cmp.Or(os.Getenv("ORDEK_SMTP_FROM"), "Noob Ducky <no-reply@localhost>"),
 			User: os.Getenv("ORDEK_SMTP_USER"), Password: os.Getenv("ORDEK_SMTP_PASSWORD")}

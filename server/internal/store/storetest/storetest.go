@@ -44,6 +44,7 @@ func NewURL(t *testing.T) (*store.Store, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.Close)
+	s.Fresh = 0
 	return s, u.String()
 }
 

@@ -24,7 +24,11 @@ var ErrNoPlayer = errors.New("store: no such player")
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-type Store struct{ db *pgxpool.Pool }
+type Store struct {
+	db     *pgxpool.Pool
+	ladder ladder
+	Fresh  time.Duration // how old the others' scores may be in a player's place
+}
 
 type Player struct {
 	ID       string
@@ -36,6 +40,8 @@ type Player struct {
 	Played int
 	Won    int
 	Place  int // among everybody, from 1; equals share it
+	Muted  bool
+	Avoid  []string // ids of the players they blocked, and who blocked them
 }
 
 // Open connects and brings the schema up to date.
@@ -48,7 +54,7 @@ func Open(ctx context.Context, url string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("store: migrations: %w", err)
 	}
-	return &Store{db}, nil
+	return &Store{db: db, Fresh: 10 * time.Second}, nil
 }
 
 func (s *Store) Close() { s.db.Close() }
@@ -71,14 +77,17 @@ func migrate(ctx context.Context, db *pgxpool.Pool) error {
 func (s *Store) Player(ctx context.Context, id string) (Player, error) {
 	p := Player{ID: id}
 	err := s.db.QueryRow(ctx, `
-		SELECT username, name, loadout, league, points, played, won,
-		       (SELECT count(*) + 1 FROM players b WHERE (b.league, b.points, b.won) > (p.league, p.points, p.won)),
+		SELECT username, name, loadout, league, points, played, won, muted,
+		       ARRAY(SELECT blocked_id FROM blocks WHERE player_id = p.id UNION SELECT player_id FROM blocks WHERE blocked_id = p.id),
 		       (SELECT coalesce(jsonb_agg(jsonb_build_object('slot', slot, 'id', item_id) ORDER BY acquired_at), '[]')
 		        FROM player_items WHERE player_id = p.id)
 		FROM players p WHERE id = $1`, id).
-		Scan(&p.Username, &p.Name, &p.Loadout, &p.League, &p.Points, &p.Played, &p.Won, &p.Place, &p.Owned)
+		Scan(&p.Username, &p.Name, &p.Loadout, &p.League, &p.Points, &p.Played, &p.Won, &p.Muted, &p.Avoid, &p.Owned)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, ErrNoPlayer
+	}
+	if err == nil {
+		p.Place, err = s.place(ctx, p)
 	}
 	return p, err
 }

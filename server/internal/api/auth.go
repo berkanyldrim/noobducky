@@ -33,6 +33,7 @@ type Verifier interface {
 type limits struct {
 	any, send, enter *ratelimit.Limiter // by address
 	guess            *ratelimit.Limiter // passwords for one account, from anywhere
+	talk             *ratelimit.Limiter // chat and emotes of one player
 }
 
 func newLimits() limits {
@@ -41,6 +42,7 @@ func newLimits() limits {
 		send:  ratelimit.New(ratelimit.Rule{Every: 30 * time.Second, Burst: 10}),
 		enter: ratelimit.New(ratelimit.Rule{Every: 6 * time.Second, Burst: 10}),
 		guess: ratelimit.New(ratelimit.Rule{Every: time.Minute, Burst: 10}),
+		talk:  ratelimit.New(ratelimit.Rule{Every: 1500 * time.Millisecond, Burst: 4}),
 	}
 }
 
