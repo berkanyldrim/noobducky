@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://menu.gd" id="menu"]
 [ext_resource type="Texture2D" path="res://icons/crumbs.svg" id="crumbs"]
 [ext_resource type="Texture2D" path="res://icons/pearls.svg" id="pearls"]
+[ext_resource type="Texture2D" path="res://icons/google.svg" id="google"]
+[ext_resource type="Texture2D" path="res://icons/apple.svg" id="apple"]
 
 [sub_resource type="ButtonGroup" id="kinds"]
 
@@ -250,6 +252,31 @@ horizontal_alignment = 1
 autowrap_mode = 2
 theme_override_font_sizes/font_size = 15
 text = ""
+
+[node name="Others" type="VBoxContainer" parent="Sheets/AccountSheet/Box"]
+unique_name_in_owner = true
+theme_override_constants/separation = 8
+
+[node name="Google" type="Button" parent="Sheets/AccountSheet/Box/Others"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+theme_type_variation = &"Google"
+theme_override_constants/icon_max_width = 20
+icon = ExtResource("google")
+text = "Google ile devam et"
+
+[node name="Apple" type="Button" parent="Sheets/AccountSheet/Box/Others"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+theme_type_variation = &"Apple"
+theme_override_constants/icon_max_width = 20
+icon = ExtResource("apple")
+text = "Apple ile devam et"
+
+[node name="Or" type="Label" parent="Sheets/AccountSheet/Box/Others"]
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 15
+text = "ya da e-postayla"
 
 [node name="Email" type="LineEdit" parent="Sheets/AccountSheet/Box"]
 unique_name_in_owner = true

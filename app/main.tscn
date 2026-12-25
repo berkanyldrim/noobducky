@@ -30,8 +30,8 @@ fog_enabled = true
 fog_mode = 1
 fog_density = 1.0
 fog_sky_affect = 0.0
-fog_depth_begin = 17.0
-fog_depth_end = 34.0
+fog_depth_begin = 19.0
+fog_depth_end = 42.0
 
 [sub_resource type="ShaderMaterial" id="water_look"]
 shader = ExtResource("water")

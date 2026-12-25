@@ -23,7 +23,7 @@ window/handheld/orientation=1
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/invite_links/plugin.cfg")
+enabled=PackedStringArray("res://addons/google_sign_in/plugin.cfg", "res://addons/invite_links/plugin.cfg")
 
 [gui]
 
@@ -35,6 +35,7 @@ pointing/emulate_mouse_from_touch=true
 
 [noobducky]
 
+google_client_id=""
 server_url=""
 
 [rendering]

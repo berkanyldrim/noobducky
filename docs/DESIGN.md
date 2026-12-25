@@ -39,7 +39,7 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
   - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`. `wet` sudaki halidir: ördek baş aşağı, ayakları yukarıda; `fall` bu duruşta biter.
   - Bu şartları `app/tests/check.gd` denetler.
 - Uygulamada her eşya bir sahnedir: `app/cosmetics/<yuva>/<id>.scn`. Renk yalnızca listedeki iki değerdir.
-- **VS arka planı** bir gölgelendiricidir: `app/cosmetics/versus/<id>.gdshader`. Listedeki `ink`, üstündeki yazının rengidir. 2'si herkesindir (Güneş Işınları, Su Halkaları), 4'ü satılıktır.
+- **VS arka planı** bir gölgelendiricidir: `app/cosmetics/versus/<id>.gdshader`. Listedeki `ink`, üstündeki yazının rengidir. 2'si herkesindir (Güneş Işınları, Su Halkaları), 4'ü satılıktır. Bota karşı maçtan önce de 3 saniye görünür; mağazada ve profilde dokununca tam ekran açılır.
 - Şapkalar bir kez yapılır, bu şartlara uyan her ördeğe takılır. Büyük kafalı bir ördek için ölçek, bağlantı noktasında ayarlanır.
 
 ## Temalar
@@ -51,6 +51,8 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
   - Bir düğmenin nereye gittiğini `go` bilgisi söyler: `ranked`, `online`, `friend`, `bot`, `board`, `profile`, `shop`.
   - `Name` ve `Rank` yazıları zorunlu, `Face` ve `Bar` isteğe bağlıdır.
 - Bu şartları `app/tests/check.gd` denetler.
+- Tema renkleri tek seferde değişir (`Look.paint`): her değişiklik ayrı bildirilirse bütün ekranlar yeniden çizilir ve telefon donar.
+- Fener Gecesi'nin fenerleri ışık kaynağı değildir, yalnızca parlak görünür. Ek ışıklar telefona pahalıdır.
 
 ## İfadeler ve sohbet
 
@@ -168,6 +170,15 @@ Sunucuda (`internal/store/wallet.go`):
 - Online maçta kurallara yalnızca sunucu karar verir.
 - Modeller koddan üretilir: `app/tools/bake.gd`.
 
+### Google ve Apple ile giriş
+
+- **Google, Android:** Google'ın kendi penceresi açılır (Credential Manager). Kodu `app/addons/google_sign_in` içindedir, her dışa aktarmada Android sürümüne eklenir. Yeni oyuncu ardından ördeğinin adını ve profil ismini seçer.
+- Google Cloud'da iki kimlik gerekir:
+  - **Android:** paket adı `com.berkanyldrim.noobducky` ve imzanın SHA-1'i. Kodda yazmaz. Play Store imzası için ikinci bir tane açılır.
+  - **Web application:** kimliği `noobducky/google_client_id` ayarına ve sunucuda `ORDEK_GOOGLE_CLIENT_IDS` değişkenine yazılır. Gizli anahtarı (client secret) kullanılmaz.
+- **Apple:** iPhone sürümüyle birlikte yapılır, ücretli Apple Developer hesabı ister. Android'de ayrıca sunucuda bir web sayfası gerekir.
+- Kimlikler yazılana kadar düğmeler görünür ve girişin henüz açılmadığını söyler.
+
 ## Sıra
 
 1. ~~Sunucu: kurallar, bot, arkadaş odası, süre, yeniden bağlanma, kozmetik listesi~~
@@ -176,7 +187,7 @@ Sunucuda (`internal/store/wallet.go`):
 4. ~~Rastgele eşleşme, kalıcı hesap ve veritabanı, ligler~~
 5. ~~Hesaplar, davet linki, VS ekranı, dünya sıralaması~~
 6. ~~Temalar ve VS arka planları~~
-7. Uygulamada Google ve Apple düğmeleri (mağaza hesaplarından kimlikler gerekir), iPhone'da davet linki
+7. ~~Uygulamada Google ve Apple düğmeleri, Android'de Google girişi~~; Google ve Apple kimlikleri, Apple girişi, iPhone'da Google girişi ve davet linki
 8. ~~İfadeler, maç sohbeti, engelleme ve şikâyet, uygulama içinden hesap silme~~; Google Play bir de hesap silme isteği için web sayfası ister, alan adıyla birlikte yapılacak
 9. ~~Cüzdan, Ekmek kırıntısı, mağaza ekranı~~
 10. İnci satışı, reklamlar ve reklamsız paket (bkz. Gelir), sunucunun yayına alınması, ses, yayın

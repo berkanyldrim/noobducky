@@ -18,10 +18,10 @@ const THEMES := {
 			"Dark": ["0e3f5c", 18], "Tab": ["ffffff", 14], "Note": ["0e3f5cf2", 16], "Chip": ["e0f2fa", 14], "ChipOn": ["ffce2e", 14],
 			"Field": ["e0f2fa", 14], "Track": ["cfe6f1", 5], "Ring": ["0e3f5c", 999], "Disc": ["8fd6f2", 999],
 		},
-		"sky": "8fd6f2", "fog": "cfeecb", "low": Vector3(.13, .41, .06), "high": Vector3(.165, .47, .07),
-		"near": Vector3(.45, .93, .90), "deep": Vector3(.09, .66, .84), "vein": Vector3(.85, 1, 1), "dark": Vector3(.03, .5, .72),
+		"sky": "79c3e6", "fog": "a9d6a4", "low": Vector3(.13, .41, .06), "high": Vector3(.165, .47, .07),
+		"near": Vector3(.36, .82, .82), "deep": Vector3(.07, .58, .76), "vein": Vector3(.70, .92, .95), "dark": Vector3(.03, .5, .72),
 		"leaves": ["8fdc4e", "5cc24a", "b4e85c"], "stones": ["ffffff"], "flowers": ["ffffff", "ffd84a", "ff8fa8"], "grass": ["9be15a", "8fdc4e"],
-		"wall": "fff0c9", "roof": "ff5a45", "reed": "58a83c", "sun": Color(1, .95, .84), "light": .5, "ambient": .18, "lily": Color.WHITE,
+		"wall": "fff0c9", "roof": "ff5a45", "reed": "58a83c", "sun": Color(1, .95, .84), "light": .33, "ambient": .15, "lily": Color.WHITE,
 	},
 	"night": {
 		"fonts": [["Fredoka600", 600], ["Fredoka700", 700]], "trim": 0,
@@ -50,14 +50,15 @@ const THEMES := {
 			"Dark": ["1c5e54", [24, 24, 24, 8]], "Tab": ["fffbfc", [18, 18, 18, 6]], "Note": ["1c5e54f2", [20, 20, 20, 6]], "Chip": ["c9f2e4", [18, 18, 18, 6]], "ChipOn": ["b93267", [18, 18, 6, 18]],
 			"Field": ["ffe6ee", [18, 18, 18, 6]], "Track": ["f3cfdc", 5], "Ring": ["fffbfc", 999], "Disc": ["c9f2e4", 999],
 		},
-		"sky": "ffd9e6", "fog": "ffe3ec", "low": Vector3(.36, .62, .33), "high": Vector3(.45, .70, .40),
-		"near": Vector3(.72, .96, .88), "deep": Vector3(.32, .78, .74), "vein": Vector3(.95, 1, .97), "dark": Vector3(.20, .62, .62),
+		"sky": "f3c3d4", "fog": "eec6d3", "low": Vector3(.36, .62, .33), "high": Vector3(.45, .70, .40),
+		"near": Vector3(.60, .86, .79), "deep": Vector3(.27, .68, .65), "vein": Vector3(.84, .95, .91), "dark": Vector3(.20, .62, .62),
 		"leaves": ["ffa9c6", "ff8fb4", "ffc6d8"], "stones": ["fff3f3"], "flowers": ["ffffff", "ff9cbf", "fff1a8"], "grass": ["a8dca0", "bfe8b4"],
-		"wall": "fffaf2", "roof": "c94f7c", "reed": "58a83c", "sun": Color(1, .93, .90), "light": .46, "ambient": .18, "lily": Color(.95, 1, 1),
+		"wall": "fffaf2", "roof": "c94f7c", "reed": "58a83c", "sun": Color(1, .93, .90), "light": .32, "ambient": .15, "lily": Color(.95, 1, 1),
 	},
 }
 
 static var current := ""
+static var _fonts := {} ## by theme; kept, because texts measured with one still ask it while the theme changes
 
 
 static func of(loadout: Dictionary) -> String:
@@ -74,14 +75,19 @@ static func paint(id: String) -> void:
 	current = id
 	var t: Dictionary = THEMES[id]
 	var ui := ThemeDB.get_project_theme()
+	ui.set_block_signals(true) # each change would redraw every screen: a second of freeze
 	for kind: String in t.boxes:
 		_shape(ui.get_stylebox("box", kind), t.boxes[kind])
-	for i in 2:
-		var font: FontVariation = [ui.default_font, ui.get_font("font", "Heavy")][i]
-		font.base_font = load("res://fonts/%s.ttf" % t.fonts[i][0])
-		font.variation_opentype = {WEIGHT: t.fonts[i][1]}
-		font.spacing_top = t.trim
-		font.spacing_bottom = t.trim
+	if not _fonts.has(id):
+		_fonts[id] = t.fonts.map(func(f: Array) -> FontVariation:
+			var font := FontVariation.new()
+			font.base_font = load("res://fonts/%s.ttf" % f[0])
+			font.variation_opentype = {WEIGHT: f[1]}
+			font.spacing_top = t.trim
+			font.spacing_bottom = t.trim
+			return font)
+	ui.default_font = _fonts[id][0]
+	ui.set_font("font", "Heavy", _fonts[id][1])
 	for kind in ["Label", "Button", "Paper", "Plain", "Chip", "Tab", "Nav", "LineEdit", "Note"]:
 		var on_go: bool = kind == "Button"
 		var ink := Color(t.on_go if on_go else t.on_dark if kind in ["Tab", "Nav", "Note"] else t.ink)
@@ -95,6 +101,8 @@ static func paint(id: String) -> void:
 	for kind in ["Title", "Count"]:
 		ui.set_color("font_color", kind, Color(t[kind.to_lower()][0]))
 		ui.set_color("font_outline_color", kind, Color(t[kind.to_lower()][1]))
+	ui.set_block_signals(false)
+	ui.emit_changed()
 
 
 static func _shape(box: StyleBoxFlat, spec: Array) -> void:

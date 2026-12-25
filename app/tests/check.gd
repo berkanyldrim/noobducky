@@ -17,9 +17,23 @@ func _init() -> void:
 	looks()
 	themes()
 	links()
-	check(finished == 5, "every part ran to its end")
+	clothes()
+	check(finished == 6, "every part ran to its end")
 	print("failed: %d" % failed if failed else "ok")
 	quit(mini(failed, 1))
+
+
+## Trying clothes on leaves the duck where it stands.
+func clothes() -> void:
+	var duck := Duck.new()
+	duck.wear({})
+	duck.stand(Vector3(1, 0, 2))
+	var at := duck.position
+	for i in 3:
+		duck.wear({"color": "white"})
+	check(duck.position.is_equal_approx(at), "a change of clothes does not move the duck")
+	duck.free()
+	finished += 1
 
 
 func links() -> void:

@@ -44,7 +44,7 @@ func wear(loadout: Dictionary) -> void:
 	for item in catalog().items:
 		if item.slot == "color" and item.id == on.color:
 			_paint(model, {"body": Color(item.body), "wing": Color(item.wing)})
-	stand(position)
+	stand(position - Vector3.UP * REST) # stays where it is
 
 
 func _paint(model: Node, colors: Dictionary) -> void:

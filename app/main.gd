@@ -42,7 +42,6 @@ func _ready() -> void:
 		ducks.append(Duck.new())
 		add_child(ducks[i])
 	_you.text = "Sen"
-	_you.font = top.get_theme_default_font()
 	_you.font_size = 64
 	_you.outline_size = 24
 	_you.pixel_size = .006
@@ -65,6 +64,7 @@ func _ready() -> void:
 	talk.report.connect(func() -> void: _shun(["report", "block"]))
 	menu.play_bot.connect(func() -> void: start_match(level))
 	menu.look_changed.connect(wear)
+	menu.preview.connect(func(loadout: Dictionary) -> void: versus.open_briefly(loadout, BOT))
 	Online.profile_changed.connect(func() -> void: # the server may know a newer look
 		if not mode and not menu.dressing():
 			wear(Online.profile.loadout))
@@ -85,6 +85,7 @@ func wear(loadout: Dictionary) -> void:
 	if Look.of(loadout) != Look.current:
 		Look.paint(Look.of(loadout))
 		Look.dress(self)
+		_you.font = top.get_theme_default_font()
 		menu.build_home()
 
 
@@ -134,10 +135,18 @@ func clear_round() -> void:
 
 
 func start_match(with: String) -> void:
+	var from_menu := not mode
 	level = with
 	score = [0, 0]
 	first = randi() % 2
 	enter_match("bot", ["Sen", "Bot"], [Online.profile.loadout, BOT])
+	if from_menu:
+		place(Duel.new(first))
+		var id := game
+		versus.open_briefly(Online.profile.loadout, BOT)
+		await versus.hidden
+		if id != game: # left meanwhile
+			return
 	start_round()
 
 
@@ -172,9 +181,11 @@ func _on_next() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if versus.visible:
+		if versus.visible and not mode:
+			versus.hide()
+		elif versus.visible and online():
 			return # five seconds, and leaving would lose the match
-		if mode:
+		elif mode:
 			_on_back()
 		elif not menu.back():
 			get_tree().quit()
