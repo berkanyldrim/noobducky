@@ -1,69 +1,229 @@
 extends Node3D
-## A match against the bot: the turns, the camera and the panels.
+## The pond, and the match on it: against the bot on this phone, or online,
+## where the server decides and this only shows what it says.
 
 const WINS := 2
-const PLAYER := {} # the catalog's default look
 const BOT := {"color": "white", "hat": "straw", "neck": "scarf_red"} # as on the server
 const MAX_WIDTH := 480.0
+const MENU_CELL := 20 ## where the player's duck stands behind the menu
 
+var mode := "" ## "" in the menu, "bot", or a mode of the server
 var level := "medium"
 var duel: Duel
+var names: Array[String] = ["Sen", "Bot"]
 var score: Array[int] = [0, 0]
 var first := 0
 var busy := false ## a move is playing out
 var game := 0 ## goes up with every round, so a wait from an older one can tell
 var ducks: Array[Duck] = []
 var shake := 0.0
+var latest := {} ## the server's newest state of an online match
+var shown_round := 0
+var sent_seq := 0 ## the state our last move answered; anything up to it is old news
+var turn_ends := 0
+var leaving_until := 0 ## a second tap on Back before this gives up the match
 var _rest := Transform3D() ## the camera when nothing shakes it
+var _you := Label3D.new() ## a sign over the player's duck
 var _still := false ## the phone asks for less motion
 
 @onready var pond: Pond = $Pond
 @onready var camera: Camera3D = $Camera
 @onready var top: Control = %Top
 @onready var low: Control = %Low
+@onready var menu: Menu = %Menu
 
 
 func _ready() -> void:
 	randomize()
 	_still = DisplayServer.accessibility_should_reduce_animation() == 1
-	for look in [PLAYER, BOT]:
-		var duck := Duck.new()
-		add_child(duck)
-		duck.wear(look)
-		ducks.append(duck)
-		[%MyFace, %RivalFace][ducks.size() - 1].draw_duck(look)
+	for i in 2:
+		ducks.append(Duck.new())
+		add_child(ducks[i])
+	_you.text = "Sen"
+	_you.font = top.get_theme_default_font()
+	_you.font_size = 64
+	_you.outline_size = 24
+	_you.pixel_size = .006
+	_you.modulate = Color("ffce2e")
+	_you.outline_modulate = Color("12444b")
+	_you.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(_you)
 	for b: Button in %Levels.get_children():
 		b.pressed.connect(start_match.bind(b.name.to_lower()))
-	%Next.pressed.connect(start_round)
+	%Next.pressed.connect(_on_next)
+	%Back.pressed.connect(_on_back)
+	menu.play_bot.connect(func() -> void: start_match(level))
+	menu.look_changed.connect(ducks[0].wear)
+	Online.snapshot.connect(_on_snapshot)
+	Online.room_closed.connect(_on_room_closed)
+	get_tree().quit_on_go_back = false
 	# shortcut: only resolution is capped, add a low-effects setting if real phones stutter
 	get_viewport().scaling_3d_scale = minf(1, 1080.0 / DisplayServer.window_get_size().x)
 	get_viewport().size_changed.connect(fit)
 	top.resized.connect(fit)
 	low.resized.connect(fit)
-	start_match(level)
+	show_menu()
+
+
+func show_menu() -> void:
+	mode = ""
+	clear_round()
+	Online.unwatch()
+	duel = Duel.new()
+	pond.reset(duel)
+	pond.mark(0, 0, [])
+	ducks[0].wear(Online.profile.loadout)
+	ducks[0].stand(Pond.at(MENU_CELL))
+	ducks[0].facing = 0
+	ducks[1].hide()
+	_you.hide()
+	$Panels.hide()
+	menu.open()
 	fit()
+
+
+func enter_match(kind: String, called: Array[String], looks: Array) -> void:
+	mode = kind
+	names = called
+	for i in 2:
+		ducks[i].wear(looks[i])
+		ducks[i].show()
+		[%MyFace, %RivalFace][i].draw_duck(looks[i])
+	# Two ducks of one colour are hard to tell apart.
+	var default: Dictionary = Duck.catalog()["default"]
+	_you.visible = looks[0].get("color", default.color) == looks[1].get("color", default.color)
+	%Me.get_node("Row/Box/Name").text = names[0]
+	%Rival.get_node("Row/Box/Name").text = names[1]
+	%Picker.visible = kind == "bot"
+	menu.close()
+	$Panels.show()
+	fit()
+
+
+## Stops whatever still plays out.
+func clear_round() -> void:
+	game += 1
+	busy = false
+	shake = 0
+	Engine.time_scale = 1
 
 
 func start_match(with: String) -> void:
 	level = with
 	score = [0, 0]
 	first = randi() % 2
+	enter_match("bot", ["Sen", "Bot"], [Online.profile.loadout, BOT])
 	start_round()
 
 
 func start_round() -> void:
 	if score.max() == WINS:
 		score = [0, 0]
-	game += 1
-	busy = false
-	Engine.time_scale = 1
-	duel = Duel.new(first)
+	var next := Duel.new(first)
 	first = 1 - first
+	place(next)
+	next_turn()
+
+
+func place(there: Duel) -> void:
+	clear_round()
+	duel = there
 	pond.reset(duel)
 	for i in 2:
 		ducks[i].stand(Pond.at(duel.pos[i]))
 	face_off()
-	next_turn()
+
+
+func _on_next() -> void:
+	if mode == "bot":
+		start_round()
+	elif mode == "friend":
+		show_menu()
+	else:
+		var again := mode
+		show_menu()
+		menu.seek(again)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if mode:
+			_on_back()
+		elif not menu.back():
+			get_tree().quit()
+
+
+func _on_back() -> void:
+	if online() and latest.phase != "finished" and Time.get_ticks_msec() > leaving_until:
+		leaving_until = Time.get_ticks_msec() + 3000
+		%Message.text = "Çıkarsan maçı kaybedersin. Çıkmak için bir daha dokun."
+		return
+	if online():
+		Online.leave()
+	show_menu()
+
+
+# ---- online ----
+
+func online() -> bool:
+	return mode != "" and mode != "bot"
+
+
+## Seats are the server's; on the screen the player is always 0.
+func seat(server_seat: float) -> int:
+	return int(server_seat) if latest.you == 0 else 1 - int(server_seat)
+
+
+func in_seats(pair: Array) -> Array:
+	return pair if latest.you == 0 else [pair[1], pair[0]]
+
+
+func _on_snapshot(s: Dictionary) -> void:
+	latest = s
+	if s.phase == "waiting":
+		menu.waiting(s)
+		return
+	turn_ends = Time.get_ticks_msec() + int(s.ms_left)
+	if not online():
+		var players := in_seats(s.players)
+		shown_round = 0
+		sent_seq = 0
+		leaving_until = 0
+		enter_match(s.mode, [players[0].name, players[1].name], players.map(func(p: Dictionary) -> Dictionary: return p.loadout))
+	if not busy:
+		follow()
+
+
+## Moves the pond towards the server's newest state: plays the last move when
+## that is all that is missing, and otherwise jumps there.
+func follow() -> void:
+	var s := latest
+	if s.seq <= sent_seq:
+		return
+	var there := Duel.from_server(s.sunk, [int(in_seats(s.pos)[0]), int(in_seats(s.pos)[1])] as Array[int], seat(s.turn))
+	var last: Variant = s.get("last")
+	if s.round != shown_round:
+		shown_round = s.round
+		place(there)
+	elif last and not duel.reason and duel.turn == seat(last.seat) and duel.pos[duel.turn] == int(last.from) and duel.moves(duel.turn).has(int(last.to)):
+		play(int(last.to))
+		return
+	elif duel.pos != there.pos or duel.sunk != there.sunk:
+		place(there)
+	score.assign(in_seats(s.score))
+	if s.get("result") and not duel.reason:
+		duel.reason = s.result.reason
+		duel.winner = seat(s.result.winner)
+		pose_end()
+	show_state()
+
+
+func _on_room_closed() -> void:
+	if not mode:
+		menu.room_closed()
+	elif latest.phase != "finished":
+		show_menu()
+		menu.say("Maç kapandı.")
 
 
 ## Each duck looks at its rival, but turned enough for its face to be seen.
@@ -76,7 +236,7 @@ func face_off() -> void:
 
 func next_turn() -> void:
 	show_state()
-	if not duel.reason and duel.turn == 1:
+	if mode == "bot" and not duel.reason and duel.turn == 1:
 		bot_turn()
 
 
@@ -133,10 +293,14 @@ func play(to: int) -> void:
 		return
 	busy = false
 	if duel.reason:
-		finish(me)
+		if mode == "bot":
+			score[me] += 1
+		pose_end()
 	else:
 		face_off()
 	next_turn()
+	if online():
+		follow()
 
 
 ## CUP!: the rival tumbles over the nearest free side into the water.
@@ -187,12 +351,11 @@ func wait(time: float, id: int) -> bool:
 	return id == game
 
 
-func finish(winner: int) -> void:
-	score[winner] += 1
-	ducks[winner].facing = 0
-	ducks[winner].act("win")
-	if duel.reason == "stuck":
-		ducks[1 - winner].act("sad")
+func pose_end() -> void:
+	ducks[duel.winner].facing = 0
+	ducks[duel.winner].act("win")
+	if duel.reason != "cup":
+		ducks[1 - duel.winner].act("sad")
 
 
 # ---- panels ----
@@ -206,8 +369,9 @@ func show_state() -> void:
 		var panel: PanelContainer = [%Me, %Rival][i]
 		panel.theme_type_variation = "SeatOn" if not duel.reason and duel.turn == i else "Seat"
 		panel.get_node("Row/Box/Moves").text = "%d hamle" % duel.moves(i).size()
-	%Next.visible = over
-	%Next.text = "Yeni maç" if score.max() == WINS else "Sonraki raunt"
+	show_clock()
+	%Next.visible = over and (mode == "bot" or latest.phase == "finished")
+	%Next.text = "Menüye dön" if mode == "friend" else "Tekrar oyna" if online() else "Yeni maç" if score.max() == WINS else "Sonraki raunt"
 	if over:
 		%Message.text = ending()
 	elif my_turn():
@@ -215,22 +379,47 @@ func show_state() -> void:
 	elif duel.reason:
 		%Message.text = "CUP!" if duel.reason == "cup" else ""
 	elif duel.turn == 1:
-		%Message.text = "Bot düşünüyor…"
+		%Message.text = "%s düşünüyor…" % names[1]
 
 
 func ending() -> String:
 	var won := duel.winner == 0
 	var why: String
-	if duel.reason == "cup":
-		why = "Botu suya düşürdün." if won else "Bot üstüne kondu."
-	else:
-		why = "Botun gidecek yaprağı kalmadı." if won else "Gidecek yaprağın kalmadı."
-	var what := "Maçı" if score.max() == WINS else "Raundu"
-	return "%s %s %s" % [why, what, "kazandın!" if won else "bot kazandı."]
+	match duel.reason:
+		"cup":
+			why = "Rakibini suya düşürdün." if won else "Rakibin üstüne kondu."
+		"stuck":
+			why = "Rakibinin gidecek yaprağı kalmadı." if won else "Gidecek yaprağın kalmadı."
+		"forfeit":
+			why = "Rakibin maçı bıraktı." if won else "Üç kez süren doldu."
+	var text := "%s %s %s" % [why, "Maçı" if score.max() == WINS else "Raundu", "kazandın!" if won else "kaybettin."]
+	if mode == "ranked" and latest.phase == "finished":
+		text += "\n" + ladder()
+	return text
+
+
+## What the match did to the player's place in the league.
+func ladder() -> String:
+	if not latest.result.get("ranks"):
+		return "Lig puanın hesaplanıyor…"
+	var was: Dictionary = in_seats(latest.players)[0].rank
+	var now: Dictionary = in_seats(latest.result.ranks)[0]
+	if now.league != was.league:
+		return ("%s ligine çıktın! Puanın %d." if duel.winner == 0 else "%s ligine düştün. Puanın %d.") % [Online.league_name(now), now.points]
+	return "%s: %d puan (%+d)" % [Online.league_name(now), now.points, now.points - was.points]
+
+
+## Online every move has a time limit; it runs on the seat whose turn it is.
+func show_clock() -> void:
+	if not online() or busy or duel.reason:
+		return
+	var left := maxi(0, ceili((turn_ends - Time.get_ticks_msec()) / 1000.0))
+	var label: Label = [%Me, %Rival][duel.turn].get_node("Row/Box/Moves")
+	label.text = "%d hamle · %d sn" % [duel.moves(duel.turn).size(), left]
 
 
 func my_turn() -> bool:
-	return not busy and not duel.reason and duel.turn == 0
+	return mode != "" and not busy and not duel.reason and duel.turn == 0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -244,13 +433,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		if d < near:
 			near = d
 			pick = to
-	if pick >= 0:
-		play(pick)
+	if pick < 0:
+		return
+	if online():
+		var seq: int = latest.seq
+		sent_seq = seq
+		send(seq, pick)
+	play(pick)
+
+
+## The move is already on the screen; if the server refuses it, go back.
+func send(seq: int, to: int) -> void:
+	if not await Online.move(seq, to) and online() and sent_seq == seq:
+		sent_seq = 0
+		if not busy:
+			follow()
 
 
 # ---- camera ----
 
 func _process(dt: float) -> void:
+	_you.position = ducks[0].position + Vector3.UP * 1.5
+	show_clock()
 	shake = maxf(0, shake - dt * .3)
 	camera.transform = _rest.translated(Vector3(randf_range(-shake, shake), randf_range(-shake, shake), 0))
 
@@ -264,11 +468,18 @@ func fit() -> void:
 	var phone := OS.has_feature("mobile")
 	top.offset_top = 10 + (maxf(0, safe.position.y - window.position.y) * px if phone else 0.0)
 	low.offset_bottom = -12 - (maxf(0, window.end.y - safe.end.y) * px if phone else 0.0)
+	menu.offset_top = top.offset_top
+	menu.offset_bottom = low.offset_bottom
 	var half := minf(view.x - 24, MAX_WIDTH) / 2
-	for panel in [top, low]:
+	for panel in [top, low, menu]:
 		panel.offset_left = -half
 		panel.offset_right = half
 
+	if not mode: # the player's duck above the menu
+		camera.fov = 42
+		var look := Pond.at(MENU_CELL) + Vector3(0, .3, 0)
+		_rest = Transform3D(Basis.looking_at(Vector3(0, -1.7, -5.2)), look + Vector3(0, 1.7, 5.2) * maxf(1, 480 / view.y))
+		return
 	var upper := top.position.y + top.size.y
 	var lower := view.y - 190 + low.offset_bottom
 	camera.fov = 42 if view.x < view.y else 34

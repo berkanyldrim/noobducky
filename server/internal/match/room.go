@@ -4,6 +4,7 @@ package match
 
 import (
 	"errors"
+	"log/slog"
 	"math/rand/v2"
 	"slices"
 	"sync"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/berkanyldrim/noobducky/server/internal/cosmetics"
 	"github.com/berkanyldrim/noobducky/server/internal/duel"
+	"github.com/berkanyldrim/noobducky/server/internal/league"
 )
 
 const (
@@ -19,6 +21,7 @@ const (
 	betweenGap = 4 * time.Second
 	botPause   = 1600 * time.Millisecond
 	joinWait   = 10 * time.Minute
+	seekWait   = 10 * time.Second // for a rival, before a bot sits down
 	afterEnd   = time.Minute
 	winsNeeded = 2
 	maxMissed  = 3 // turns in a row
@@ -40,11 +43,22 @@ const (
 	Finished Phase = "finished"
 )
 
+// Mode says how the players met and what is at stake.
+type Mode string
+
+const (
+	Practice Mode = "bot"
+	Friend   Mode = "friend"
+	Online   Mode = "online" // a stranger, or a bot when nobody comes
+	Ranked   Mode = "ranked" // a stranger, for league points
+)
+
 type Player struct {
 	ID      string            `json:"-"`
 	Name    string            `json:"name"`
 	Bot     duel.Level        `json:"bot,omitempty"`
 	Loadout cosmetics.Loadout `json:"loadout"`
+	Rank    *league.Rank      `json:"rank,omitempty"` // when the match began
 }
 
 type Last struct {
@@ -57,12 +71,16 @@ type Last struct {
 type Result struct {
 	Winner int    `json:"winner"`
 	Reason string `json:"reason"` // cup, stuck or forfeit
+	// Where a ranked match left the players, by seat. It comes a moment after
+	// the end, in a snapshot of its own.
+	Ranks *[2]league.Rank `json:"ranks,omitempty"`
 }
 
 // Snapshot is everything a client needs to draw the match, so one that
 // reconnects or misses an update needs nothing else.
 type Snapshot struct {
 	Code    string    `json:"code"`
+	Mode    Mode      `json:"mode"`
 	Seq     int       `json:"seq"`
 	You     int       `json:"you"`
 	Phase   Phase     `json:"phase"`
@@ -80,8 +98,9 @@ type Snapshot struct {
 }
 
 type Room struct {
-	code   string
-	closed func(*Room)
+	hub  *Hub
+	code string
+	mode Mode
 
 	mu      sync.Mutex
 	rng     *rand.Rand
@@ -100,13 +119,17 @@ type Room struct {
 	watch   [2]chan Snapshot
 }
 
-func newRoom(code string, host Player, closed func(*Room)) *Room {
-	r := &Room{code: code, closed: closed, players: []Player{host}, phase: Waiting,
+func newRoom(h *Hub, code string, m Mode, host Player) *Room {
+	r := &Room{hub: h, code: code, mode: m, players: []Player{host}, phase: Waiting,
 		rng: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))}
 	r.first = r.rng.IntN(2)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.changed(joinWait, r.close)
+	if m == Online || m == Ranked {
+		r.changed(seekWait, r.seek)
+	} else {
+		r.changed(joinWait, r.close)
+	}
 	return r
 }
 
@@ -122,8 +145,23 @@ func (r *Room) Join(p Player) error {
 	if r.phase != Waiting {
 		return ErrFull
 	}
-	r.players = append(r.players, p)
-	r.startRound()
+	r.start(p)
+	return nil
+}
+
+// leave gives up a match, or a room that still waits.
+func (r *Room) leave(playerID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	seat := r.seat(playerID)
+	switch {
+	case seat < 0:
+		return ErrNotHere
+	case r.phase == Waiting:
+		r.close()
+	case r.phase != Finished:
+		r.forfeit(seat)
+	}
 	return nil
 }
 
@@ -166,6 +204,9 @@ func (r *Room) Watch(playerID string) (<-chan Snapshot, func(), error) {
 		if r.watch[seat] == ch {
 			r.watch[seat] = nil
 			close(ch)
+			if r.phase == Waiting && r.mode != Friend {
+				r.close() // nobody should be matched with someone who left
+			}
 		}
 	}, nil
 }
@@ -174,6 +215,25 @@ func (r *Room) Watch(playerID string) (<-chan Snapshot, func(), error) {
 
 func (r *Room) seat(playerID string) int {
 	return slices.IndexFunc(r.players, func(p Player) bool { return p.Bot == "" && p.ID == playerID })
+}
+
+func (r *Room) bot(l duel.Level) Player { return Player{Name: "Bot", Bot: l, Loadout: r.hub.botLook} }
+
+func (r *Room) start(p Player) {
+	r.players = append(r.players, p)
+	r.startRound()
+}
+
+// seek runs while a room waits for a stranger.
+func (r *Room) seek() {
+	switch {
+	case r.watch[0] == nil: // asked for a match and went away
+		r.close()
+	case r.mode == Online:
+		r.start(r.bot(duel.Medium))
+	default:
+		r.changed(seekWait, r.seek)
+	}
 }
 
 func (r *Room) startRound() {
@@ -197,12 +257,16 @@ func (r *Room) nextTurn() {
 func (r *Room) timeout() {
 	seat := r.state.Turn
 	if r.missed[seat]++; r.missed[seat] >= maxMissed {
-		r.result = &Result{Winner: 1 - seat, Reason: "forfeit"}
-		r.score[1-seat] = winsNeeded
-		r.finish()
+		r.forfeit(seat)
 		return
 	}
 	r.mustPlay(duel.Easy, true)
+}
+
+func (r *Room) forfeit(seat int) {
+	r.result = &Result{Winner: 1 - seat, Reason: "forfeit"}
+	r.score[1-seat] = winsNeeded
+	r.finish()
 }
 
 func (r *Room) mustPlay(l duel.Level, auto bool) {
@@ -237,6 +301,30 @@ func (r *Room) play(to int, auto bool) error {
 func (r *Room) finish() {
 	r.phase = Finished
 	r.changed(afterEnd, r.close)
+	if r.players[0].Bot == "" && r.players[1].Bot == "" {
+		go r.save(*r.result)
+	}
+}
+
+// save records the match without holding the room, then tells the players
+// what a ranked one did to their standing.
+func (r *Room) save(res Result) {
+	ranks, err := r.hub.record(r.mode, r.players[res.Winner].ID, r.players[1-res.Winner].ID) // seats no longer change
+	if err != nil {
+		slog.Error("match not recorded", "mode", r.mode, "err", err)
+		return
+	}
+	if r.mode != Ranked {
+		return
+	}
+	if res.Winner == 1 {
+		ranks[0], ranks[1] = ranks[1], ranks[0]
+	}
+	res.Ranks = &ranks
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.result = &res
+	r.changed(afterEnd, r.close)
 }
 
 func (r *Room) close() {
@@ -247,7 +335,7 @@ func (r *Room) close() {
 		}
 	}
 	r.phase = Finished
-	go r.closed(r) // the hub takes its own lock
+	go r.hub.remove(r) // the hub takes its own lock
 }
 
 // changed publishes the new state and sets what happens if nothing else does.
@@ -278,7 +366,7 @@ func (r *Room) changed(after time.Duration, then func()) {
 }
 
 func (r *Room) snapshot(seat int) Snapshot {
-	s := Snapshot{Code: r.code, Seq: r.seq, You: seat, Phase: r.phase, Players: slices.Clone(r.players), Score: r.score,
+	s := Snapshot{Code: r.code, Mode: r.mode, Seq: r.seq, You: seat, Phase: r.phase, Players: slices.Clone(r.players), Score: r.score,
 		Round: r.round, Sunk: []int{}, Pos: r.state.Pos, Turn: r.state.Turn, Moves: [2][]int{{}, {}}, Last: r.last, Result: r.result, due: r.due}
 	if r.round > 0 {
 		for c, sunk := range r.state.Sunk {

@@ -15,10 +15,15 @@ var ErrLoadout = errors.New("cosmetics: item not available")
 // Loadout is one item id per slot.
 type Loadout map[string]string
 
+// Ref names an item.
+type Ref struct {
+	Slot string `json:"slot"`
+	ID   string `json:"id"`
+}
+
 type item struct {
-	ID      string `json:"id"`
-	Slot    string `json:"slot"`
-	Starter bool   `json:"starter"` // everyone owns it
+	Ref
+	Starter bool `json:"starter"` // everyone owns it
 }
 
 type Catalog struct {
@@ -34,31 +39,31 @@ func Parse(raw []byte) (*Catalog, error) {
 	if err := json.Unmarshal(raw, c); err != nil {
 		return nil, fmt.Errorf("cosmetics: %w", err)
 	}
-	seen := map[[2]string]bool{}
+	seen := map[Ref]bool{}
 	for _, it := range c.Items {
-		k := [2]string{it.Slot, it.ID}
-		if it.ID == "" || !slices.Contains(c.Slots, it.Slot) || seen[k] {
-			return nil, fmt.Errorf("cosmetics: bad or repeated item %v", k)
+		if it.ID == "" || !slices.Contains(c.Slots, it.Slot) || seen[it.Ref] {
+			return nil, fmt.Errorf("cosmetics: bad or repeated item %v", it.Ref)
 		}
-		seen[k] = true
+		seen[it.Ref] = true
 	}
 	for _, s := range c.Slots {
 		if c.Default[s] == "" {
 			return nil, fmt.Errorf("cosmetics: slot %q has no default", s)
 		}
 	}
-	if _, err := c.Dress(c.Default); err != nil {
+	if _, err := c.Dress(c.Default, nil); err != nil {
 		return nil, fmt.Errorf("cosmetics: default loadout: %w", err)
 	}
 	return c, nil
 }
 
-// Dress checks a player's choice and fills the slots it leaves out.
-// shortcut: only starter items can be worn, check ownership once the store exists.
-func (c *Catalog) Dress(want Loadout) (Loadout, error) {
+// Dress checks a player's choice and fills the slots it leaves out. Only
+// starter items and those in owned can be worn.
+func (c *Catalog) Dress(want Loadout, owned []Ref) (Loadout, error) {
 	out := maps.Clone(c.Default)
 	for slot, id := range want {
-		if !slices.Contains(c.Items, item{ID: id, Slot: slot, Starter: true}) {
+		ref := Ref{slot, id}
+		if !slices.Contains(c.Items, item{ref, true}) && !(slices.Contains(c.Items, item{ref, false}) && slices.Contains(owned, ref)) {
 			return nil, fmt.Errorf("%w: %.40q in %.40q", ErrLoadout, id, slot)
 		}
 		out[slot] = id

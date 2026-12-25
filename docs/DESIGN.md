@@ -64,12 +64,28 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 
 | Çağrı | İş |
 |---|---|
-| `POST /v1/guests` | Misafir anahtarı verir |
+| `POST /v1/guests` | Yeni oyuncu açar, anahtarını verir |
+| `GET /v1/me` | Profil: isim, görünüm, sahip olunanlar, lig, maç sayıları |
+| `PUT /v1/me` | İsmi ve görünümü değiştirir |
 | `GET /v1/cosmetics` | Kozmetik listesi |
-| `POST /v1/rooms` | Oda açar; `bot` verilirse (`easy`, `medium`, `hard`) maç hemen başlar |
+| `POST /v1/rooms` | `mode`: `friend` oda açar, `online` ve `ranked` rakip arar, `bot` sunucuda bot maçı başlatır |
 | `POST /v1/rooms/{kod}/join` | Arkadaşın odasına girer |
 | `GET /v1/rooms/{kod}/stream` | Maçı canlı izler |
 | `POST /v1/rooms/{kod}/moves` | Hamle yapar |
+| `POST /v1/rooms/{kod}/leave` | Bırakır; maç başladıysa hükmen kaybedilir |
+
+## Oyuncu ve ligler
+
+- Oyuncular PostgreSQL'de durur (`internal/store`), şema sunucu açılırken güncellenir.
+- Hesap telefondaki anahtardır. Uygulama silinirse hesap kaybolur; Google ve Apple ile bağlama sonra gelecek.
+- Başlangıç eşyaları herkesindir. Satın alınanlar `player_items` tablosunda durur ve yalnızca sahibi giyebilir.
+- Ligler: Bronz, Gümüş, Altın, Platin, Elmas. Kurallar ve sayılar `internal/league` içinde:
+  - Galibiyet +25, mağlubiyet -20 puan.
+  - 100 puanda üst lige çıkılır, artan puan taşınır.
+  - Puan önce 0'da durur. 0 puandayken kaybeden bir alt lige 90 puanla düşer.
+  - Bronz'dan aşağısı yok, Elmas'ta puan sınırsız artar.
+- Dereceli maça bot girmez. Online'da 10 saniyede rakip çıkmazsa bot gelir, adı "Bot" yazar.
+- Eşleşme şimdilik lige bakmaz; oyuncu sayısı artınca yakın ligler eşleştirilecek.
 
 ## Uygulama
 
@@ -82,8 +98,8 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 
 1. ~~Sunucu: kurallar, bot, arkadaş odası, süre, yeniden bağlanma, kozmetik listesi~~
 2. Uygulama: ~~3D gölet, parçalı ördek, bota karşı maç~~; ardından gerçek telefonda reklam ve satın alma kontrolü
-3. Uygulamada arkadaşla maç
-4. Rastgele eşleşme (rakip çıkmazsa bot gelir ve bot olduğu yazar), kalıcı hesap ve veritabanı
-5. Kupa puanı, kozmetik mağazası, ödüllü reklam, ses, yayın
+3. ~~Uygulamada arkadaşla maç~~
+4. ~~Rastgele eşleşme, kalıcı hesap ve veritabanı, ligler~~
+5. Sunucunun yayına alınması, kozmetik mağazası, ödüllü reklam, ses, yayın
 
 İlk sürümde yok: sohbet, klan, bölümler, boss, özel güçler.

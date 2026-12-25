@@ -9,7 +9,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	mrand "math/rand/v2"
 	"net/http"
 	"strings"
 	"time"
@@ -18,7 +20,9 @@ import (
 
 	"github.com/berkanyldrim/noobducky/server/internal/cosmetics"
 	"github.com/berkanyldrim/noobducky/server/internal/duel"
+	"github.com/berkanyldrim/noobducky/server/internal/league"
 	"github.com/berkanyldrim/noobducky/server/internal/match"
+	"github.com/berkanyldrim/noobducky/server/internal/store"
 )
 
 const (
@@ -29,22 +33,26 @@ const (
 )
 
 type server struct {
-	hub    *match.Hub
-	looks  *cosmetics.Catalog
-	secret []byte
+	hub     *match.Hub
+	looks   *cosmetics.Catalog
+	players *store.Store
+	secret  []byte
 }
 
 // New builds the handler. secret signs the guests' tokens: changing it signs
 // everyone out.
-func New(hub *match.Hub, looks *cosmetics.Catalog, secret []byte) http.Handler {
-	s := &server{hub, looks, secret}
+func New(hub *match.Hub, looks *cosmetics.Catalog, players *store.Store, secret []byte) http.Handler {
+	s := &server{hub, looks, players, secret}
 	m := http.NewServeMux()
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
 	m.HandleFunc("GET /v1/cosmetics", func(w http.ResponseWriter, _ *http.Request) { reply(w, 200, s.looks.Raw) })
 	m.HandleFunc("POST /v1/guests", s.guest)
+	m.HandleFunc("GET /v1/me", s.player(s.me))
+	m.HandleFunc("PUT /v1/me", s.player(s.edit))
 	m.HandleFunc("POST /v1/rooms", s.player(s.open))
 	m.HandleFunc("POST /v1/rooms/{code}/join", s.player(s.join))
 	m.HandleFunc("POST /v1/rooms/{code}/moves", s.player(s.move))
+	m.HandleFunc("POST /v1/rooms/{code}/leave", s.player(s.leave))
 	m.HandleFunc("GET /v1/rooms/{code}/stream", s.player(s.stream))
 	return m
 }
@@ -69,6 +77,7 @@ func fail(w http.ResponseWriter, err error, room *match.Room) {
 		{match.ErrNoRoom, 404, "no_room"}, {match.ErrNotHere, 403, "not_in_room"}, {match.ErrFull, 409, "room_full"},
 		{match.ErrBusy, 409, "in_match"}, {match.ErrStale, 409, "stale"}, {match.ErrIllegal, 422, "illegal_move"},
 		{match.ErrCrowd, 503, "server_full"}, {cosmetics.ErrLoadout, 422, "bad_loadout"},
+		{store.ErrNoPlayer, 401, "signed_out"},
 	} {
 		if errors.Is(err, c.err) {
 			f := failure{Error: c.code}
@@ -92,7 +101,7 @@ func read(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-/* ---- guests ---- */
+/* ---- players ---- */
 
 func (s *server) sign(id string) string {
 	h := hmac.New(sha256.New, s.secret)
@@ -100,8 +109,15 @@ func (s *server) sign(id string) string {
 	return id + "." + base64.RawURLEncoding.EncodeToString(h.Sum(nil))
 }
 
-func (s *server) guest(w http.ResponseWriter, _ *http.Request) {
-	reply(w, 200, map[string]string{"token": s.sign(rand.Text())})
+// guest makes a new player.
+// shortcut: anyone can make any number of them, limit it per address at the proxy before release.
+func (s *server) guest(w http.ResponseWriter, r *http.Request) {
+	id := rand.Text()
+	if err := s.players.Create(r.Context(), id, fmt.Sprintf("Ördek %d", 1000+mrand.IntN(9000))); err != nil {
+		fail(w, err, nil)
+		return
+	}
+	reply(w, 200, map[string]string{"token": s.sign(id)})
 }
 
 func (s *server) player(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
@@ -116,52 +132,118 @@ func (s *server) player(next func(http.ResponseWriter, *http.Request, string)) h
 	}
 }
 
-/* ---- rooms ---- */
-
-type seatRequest struct {
+type profile struct {
 	Name    string            `json:"name"`
 	Loadout cosmetics.Loadout `json:"loadout"`
-	Bot     duel.Level        `json:"bot"` // opening a room only
+	Owned   []cosmetics.Ref   `json:"owned"` // beyond the starter items
+	Rank    league.Rank       `json:"rank"`
+	Played  int               `json:"played"`
+	Won     int               `json:"won"`
 }
 
-func (s *server) seat(w http.ResponseWriter, r *http.Request, id string) (p match.Player, bot duel.Level, ok bool) {
-	var q seatRequest
+// load reads a player, dressed. An item that left the catalog must not lock
+// its wearer out, so a look that is no longer valid gives way to the default.
+func (s *server) load(r *http.Request, id string) (store.Player, error) {
+	p, err := s.players.Player(r.Context(), id)
+	if err != nil {
+		return p, err
+	}
+	look, err := s.looks.Dress(p.Loadout, p.Owned)
+	if err != nil {
+		look = s.looks.Default
+	}
+	p.Loadout = look
+	return p, nil
+}
+
+func (s *server) me(w http.ResponseWriter, r *http.Request, id string) {
+	p, err := s.load(r, id)
+	if err != nil {
+		fail(w, err, nil)
+		return
+	}
+	reply(w, 200, profile{p.Name, p.Loadout, p.Owned, p.Rank(), p.Played, p.Won})
+}
+
+func (s *server) edit(w http.ResponseWriter, r *http.Request, id string) {
+	var q struct {
+		Name    string            `json:"name"`
+		Loadout cosmetics.Loadout `json:"loadout"`
+	}
 	if !read(w, r, &q) {
-		return p, "", false
+		return
 	}
 	name := strings.TrimSpace(q.Name)
 	if n := utf8.RuneCountInString(name); n == 0 || n > maxName || strings.ContainsFunc(name, func(c rune) bool { return !unicode.IsPrint(c) }) {
 		reply(w, 422, failure{Error: "bad_name"})
-		return p, "", false
+		return
 	}
-	if q.Bot != "" && !q.Bot.Valid() {
-		reply(w, 422, failure{Error: "bad_bot"})
-		return p, "", false
+	p, err := s.players.Player(r.Context(), id)
+	if err == nil {
+		p.Loadout, err = s.looks.Dress(q.Loadout, p.Owned)
 	}
-	look, err := s.looks.Dress(q.Loadout)
+	if err == nil {
+		err = s.players.Edit(r.Context(), id, name, p.Loadout)
+	}
 	if err != nil {
 		fail(w, err, nil)
-		return p, "", false
+		return
 	}
-	return match.Player{ID: id, Name: name, Loadout: look}, q.Bot, true
+	s.me(w, r, id)
+}
+
+/* ---- rooms ---- */
+
+func (s *server) seat(w http.ResponseWriter, r *http.Request, id string) (match.Player, bool) {
+	p, err := s.load(r, id)
+	if err != nil {
+		fail(w, err, nil)
+		return match.Player{}, false
+	}
+	rank := p.Rank()
+	return match.Player{ID: id, Name: p.Name, Loadout: p.Loadout, Rank: &rank}, true
 }
 
 func (s *server) open(w http.ResponseWriter, r *http.Request, id string) {
-	p, bot, ok := s.seat(w, r, id)
+	var q struct {
+		Mode match.Mode `json:"mode"`
+		Bot  duel.Level `json:"bot"` // mode bot only
+	}
+	if !read(w, r, &q) {
+		return
+	}
+	if (q.Mode == match.Practice) != q.Bot.Valid() {
+		reply(w, 422, failure{Error: "bad_bot"})
+		return
+	}
+	p, ok := s.seat(w, r, id)
 	if !ok {
 		return
 	}
-	look, err := s.looks.Dress(cosmetics.Loadout{"color": "white", "hat": "straw", "neck": "scarf_red"})
-	if err != nil {
-		fail(w, err, nil)
+	var room *match.Room
+	var err error
+	switch q.Mode {
+	case match.Practice, match.Friend:
+		room, err = s.hub.Open(p, q.Bot)
+	case match.Online, match.Ranked:
+		room, err = s.hub.Seek(p, q.Mode)
+	default:
+		reply(w, 422, failure{Error: "bad_mode"})
 		return
 	}
-	room, err := s.hub.Open(p, bot, look)
 	s.seated(w, room, err)
 }
 
+func (s *server) leave(w http.ResponseWriter, r *http.Request, id string) {
+	if err := s.hub.Leave(r.PathValue("code"), id); err != nil {
+		fail(w, err, nil)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *server) join(w http.ResponseWriter, r *http.Request, id string) {
-	p, _, ok := s.seat(w, r, id)
+	p, ok := s.seat(w, r, id)
 	if !ok {
 		return
 	}
