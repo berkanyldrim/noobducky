@@ -29,3 +29,5 @@
 - App: an egg breaks on the loser's head on the stage, and on the board after a round lost for want of a move. A hat flies off first.
 - App: phones that turn the glow off to keep up no longer get a picture that is too bright, and a tile that a boss broke stays broken when a match is joined again.
 - App: in matches with the bot, the point goes to the winner when the boss catches the chicken that has just moved. It went to the loser.
+- App: the round marks are gone. Lights that fill a tile show where to go: a footprint to walk, a wing to fly, red with a badge to hit, and purple frames with running arrows where a boss strikes. A landing lights up the edges of the tiles around it.
+- App: sound. Chickens, bosses, eggs, blows, buttons and the countdown are heard, with jingles for a round and a match. It is turned off in the new Ayarlar tab of the profile, or in a match.

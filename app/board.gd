@@ -5,13 +5,13 @@ extends Node3D
 const FALL_TIME := .9
 const GROUND := -.35 ## height of the lawn around it
 const EGG := 1.25 ## size
-const STEP := Color(1.7, 1.7, 1.7) ## above 1 it glows
-const LEAP := Color(2.0, 1.4, .1)
-const HIT := Color(2.2, .25, .16)
 var now := 0.0
-var _tiles: Array[Tile] = [] ## by cell; null in the corners
+static var _tiles: Array[Tile] = [] ## by cell; null in the corners
 var _skins: Array[StandardMaterial3D] = [] ## light and dark
-var _marks: Array[Node3D] = []
+var _marks: Array[Mark] = []
+var _shown := []
+var _wave := ShaderMaterial.new()
+var _target := Sprite3D.new() ## over a rival that can be hit: its body hides the mark
 
 
 class Tile:
@@ -27,7 +27,13 @@ static func at(cell: int) -> Vector3:
 	return Vector3(cell % Duel.SIZE - 2.5, 0, cell / Duel.SIZE - 2.5)
 
 
+## How far a tile is from its rest, after a landing for one.
+static func height(cell: int) -> float:
+	return _tiles[cell].node.position.y if _tiles[cell] and not _tiles[cell].gone else 0.0
+
+
 func _ready() -> void:
+	_tiles.clear()
 	var mesh: Mesh = load("res://models/tile.res")
 	for i in 2:
 		_skins.append(mesh.surface_get_material(0).duplicate())
@@ -46,48 +52,31 @@ func _ready() -> void:
 		tile.egg.position.y = .06
 		tile.node.add_child(tile.egg)
 		_tiles[cell] = tile
-	_make_marks()
+	for i in 10: # the most moves a chicken can have
+		_marks.append(Mark.new())
+		add_child(_marks[i])
+	_target.texture = load("res://icons/hit.svg")
+	_target.pixel_size = .0045
+	_target.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_target.no_depth_test = true
+	_target.hide()
+	add_child(_target)
+	var whole := MeshInstance3D.new()
+	whole.mesh = PlaneMesh.new()
+	whole.mesh.size = Vector2(Duel.SIZE, Duel.SIZE)
+	whole.position.y = .08
+	whole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_wave.shader = preload("res://shaders/wave.gdshader")
+	_wave.set_shader_parameter("strength", 0.0)
+	_wave.set_shader_parameter("far", 0.0)
+	whole.material_override = _wave
+	add_child(whole)
 
 
 ## The colours of the light and the dark tiles.
 func tint(colors: Array) -> void:
 	for i in 2:
 		_skins[i].albedo_color = Color(colors[i])
-
-
-func _make_marks() -> void:
-	for i in 10: # the most moves a chicken can have
-		var mark := Node3D.new()
-		mark.hide()
-		add_child(mark)
-		_marks.append(mark)
-		var ring := TorusMesh.new()
-		ring.inner_radius = .298
-		ring.outer_radius = .362
-		var dot := CylinderMesh.new()
-		dot.top_radius = .13
-		dot.bottom_radius = .13
-		dot.height = .02
-		var paint := StandardMaterial3D.new()
-		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var ghost := paint.duplicate() # shows through a chicken standing in front
-		ghost.albedo_color = Color(1, 1, 1, .4)
-		ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		ghost.no_depth_test = true
-		_part(mark, ring, paint)
-		_part(mark, dot, paint)
-		_part(mark, ring, ghost)
-
-
-func _part(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, size := Vector3.ONE) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	m.mesh = mesh
-	m.material_override = mat
-	m.position = pos
-	m.scale = size
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(m)
-	return m
 
 
 ## Shows a round.
@@ -112,6 +101,7 @@ func lay(cell: int) -> void:
 
 ## The tile breaks loose and falls into the dark.
 func drop(cell: int) -> void:
+	Sound.play("crack", .08)
 	_tiles[cell].gone = true
 	_tiles[cell].going = 0.0
 	dust(at(cell))
@@ -130,18 +120,30 @@ func shock(where: Vector3, strength := 1.0) -> void:
 				tile.speed -= 1.6 * strength * exp(-d)
 
 
-## Marks where the chicken can go. An empty list hides the marks.
-func mark(from: int, rival: int, cells: PackedInt32Array) -> void:
+## Marks where the chicken can go. An empty list hides the marks. `danger` is the
+## mask of the cells that the boss strikes next.
+func mark(from: int, rival: int, cells: PackedInt32Array, danger := 0) -> void:
+	var shown := [from, rival, cells, danger]
+	if shown == _shown:
+		return
+	_shown = shown
+	_target.visible = cells.has(rival)
+	_target.position = at(rival) + Vector3.UP * 1.55
 	for i in _marks.size():
-		var m := _marks[i]
-		m.visible = i < cells.size()
-		if not m.visible:
+		if i >= cells.size():
+			_marks[i].hide()
 			continue
-		var hit := cells[i] == rival
-		m.position = at(cells[i]) + Vector3.UP * .13
-		m.scale = Vector3.ONE * (1.4 if hit else 1.0)
-		m.get_child(0).material_override.albedo_color = HIT if hit else LEAP if Duel.is_fly(from, cells[i]) else STEP
-		m.get_child(1).visible = not hit
+		var c := cells[i]
+		var way := at(c) - at(from)
+		_marks[i].put(c, Mark.HIT if c == rival else Mark.FLY if Duel.is_fly(from, c) else Mark.WALK, way, way.length() * .06, danger >> c & 1)
+
+
+## The edges of the tiles around a landing light up, further and further out.
+func wave(where: Vector3, strength: float) -> void:
+	_wave.set_shader_parameter("from", Vector2(where.x, where.z))
+	var t := create_tween()
+	t.tween_property(_wave, "shader_parameter/far", 2.2 + 2 * strength, .6).from(0.0)
+	t.parallel().tween_property(_wave, "shader_parameter/strength", 0.0, .6).from(strength)
 
 
 func burst(bits: CPUParticles3D, where: Vector3) -> void:
@@ -157,11 +159,10 @@ func dust(where: Vector3) -> void:
 
 func _process(dt: float) -> void:
 	now += dt
+	_target.scale = Vector3.ONE * (1 + .12 * sin(now * 8))
 	for tile in _tiles:
 		if tile:
 			_settle(tile, dt)
-	for i in _marks.size():
-		_marks[i].get_child(0).scale = Vector3.ONE * (1 + .08 * sin(now * 5 + i * .6))
 
 
 ## A spring holds each tile in its place.

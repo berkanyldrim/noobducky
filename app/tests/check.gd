@@ -14,12 +14,13 @@ func check(ok: bool, what: String) -> void:
 func _init() -> void:
 	rules()
 	bosses()
+	sounds()
 	bots()
 	looks()
 	themes()
 	links()
 	clothes()
-	check(finished == 7, "every part ran to its end")
+	check(finished == 8, "every part ran to its end")
 	print("failed: %d" % failed if failed else "ok")
 	quit(mini(failed, 1))
 
@@ -106,6 +107,22 @@ func bosses() -> void:
 			d.aim()
 	# Now and then the other leaf loses too.
 	check(lost < 8, "the medium bot walked under the boss %d times" % lost)
+	finished += 1
+
+
+## Every sound that the code asks for has a file, and so has every boss.
+func sounds() -> void:
+	var asked := Duel.BOSSES.duplicate()
+	var find := RegEx.create_from_string("\"(\\w+)\"")
+	for file in DirAccess.get_files_at("res://"):
+		if file.get_extension() == "gd":
+			for line in FileAccess.get_file_as_string("res://" + file).split("\n"):
+				if "Sound.play(" in line:
+					for m in find.search_all(line.get_slice("Sound.play(", 1)):
+						asked.append(m.get_string(1))
+	check(asked.size() > 20, "sounds are asked for")
+	for called: String in asked:
+		check(ResourceLoader.exists("res://sounds/%s.ogg" % called), "no sound %s" % called)
 	finished += 1
 
 

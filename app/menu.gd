@@ -60,7 +60,7 @@ var _asking := 0 ## goes up when a request is given up, so its answer is ignored
 
 
 func _ready() -> void:
-	for tab: Button in [%Dress, %Themes, %Backdrops]:
+	for tab: Button in [%Dress, %Themes, %Backdrops, %Options]:
 		tab.pressed.connect(_draw_wardrobe)
 	%Done.pressed.connect(_save_profile)
 	%Host.pressed.connect(func() -> void: enter("friend", "/v1/rooms", {"mode": "friend"}))
@@ -77,6 +77,9 @@ func _ready() -> void:
 			show_sheet(%Home)
 		else:
 			sign_in_first(Callable()))
+	%Effects.pressed.connect(func() -> void:
+		Sound.turn(not Sound.effects)
+		_draw_sound())
 	%Blocks.pressed.connect(open_blocks)
 	%Delete.pressed.connect(func() -> void:
 		show_sheet(%AccountSheet)
@@ -315,9 +318,15 @@ func open_profile() -> void:
 	%Blocks.visible = Online.token != ""
 	%Delete.visible = Online.token != ""
 	%Stats.text = "%d maç · %d galibiyet" % [p.played, p.won]
+	_draw_sound()
 	_wearing = Chicken.catalog()["default"].merged(p.loadout, true)
 	%Dress.button_pressed = true
 	_draw_wardrobe()
+
+
+func _draw_sound() -> void:
+	%Effects.text = "Sesler: açık" if Sound.effects else "Sesler: kapalı"
+	%Effects.icon = load("res://icons/sound.svg" if Sound.effects else "res://icons/sound_off.svg")
 
 
 func _owns(item: Dictionary) -> bool:
@@ -328,6 +337,10 @@ func _draw_wardrobe() -> void:
 	for c in %Wardrobe.get_children():
 		%Wardrobe.remove_child(c)
 		c.queue_free() # not at once: one of them may have been tapped just now
+	%Settings.visible = %Options.button_pressed
+	%Wardrobe.visible = not %Options.button_pressed
+	if %Options.button_pressed:
+		return
 	%Wardrobe.columns = 2 if %Dress.button_pressed else 3
 	if %Dress.button_pressed:
 		_draw_clothes()

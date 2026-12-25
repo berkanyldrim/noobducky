@@ -26,7 +26,7 @@ Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar o
 | Köstebek (`mole`) | Sarı baretli, pembe pençeli, toprak yığınında | Toprağa girer, boş bir kareden çıkar; o kare ve dört yanı tehlikelidir | Girdiği yer çukur olur |
 | Kara Karga (`crow`) | Lacivert, kırmızı atkılı, tahtanın arka kenarında durur | Tahtada yer tutmaz, iki kareye taş düşürür | Taş düşen iki kare kırılır |
 
-- Hepsi vuracağı kareleri önceden **mor halkalarla** gösterir, üstlerinde kalan hamle sayısı yazar. İki tavuk da birer hamle yapınca vurur ve yeni hedefini seçer; seçebiliyorsa bir tavuğun gidebileceği yeri seçer.
+- Hepsi vuracağı kareleri önceden **mor karelerle** gösterir, üstlerinde kalan hamle sayısı yazar. İki tavuk da birer hamle yapınca vurur ve yeni hedefini seçer; seçebiliyorsa bir tavuğun gidebileceği yeri seçer.
 - Mor karede duran raundu kaybeder. İkisi birden yakalanırsa son oynayan kaybeder, çünkü tehlikeyi en son o gördü. Boss'un üstüne konulamaz.
 - Rakibin üstüne konmak boss'tan önce sayılır: hamle raundu bitirirse boss vurmaz.
 - Orta botların boss başına 600 rauntunda (`TestBossesAreFair`; ilk başlayanın payı %40 ile %60 arasında kalmak zorundadır):
@@ -39,6 +39,24 @@ Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar o
 | Kara Karga | %55 | 12 | %56 |
 
 Karga üç taş atınca ilk başlayan %61 kazanıyordu, bu yüzden iki taş atar.
+
+### Karelerdeki işaretler
+
+Yuvarlak halka yoktur, ışık karenin kendisine oturur (`app/mark.gd`, `app/shaders/mark.gdshader`):
+
+| İşaret | Görünüşü |
+|---|---|
+| Yürü | Mavi kare, köşe çizgileri, gidilecek yöne bakan tavuk ayak izi |
+| Uç | Altın sarısı kare, köşe çizgileri, kanat |
+| GÜM! | Kırmızı, hızlı atan kare; rakibin başının üstünde kırmızı rozet |
+| Boss yolu | Mor kapalı çerçeve; oklar boğanın koştuğu yöne ya da köstebeğin çıktığı yerden dışarı akar |
+| Boss'un ineceği yer | Mor kapalı çerçeve, içe kapanan kareler |
+
+Tehlikeli kareye gidilebiliyorsa hamle işareti küçülür, mor çerçeve çevresinde görünür kalır. Konunca karelerin kenarları dışa doğru parlayıp söner.
+
+### Ses
+
+`app/sound.gd` çalar, dosyaları `python3 app/tools/sounds.py` üretir. Hayvan, kanat, vuruş ve taş sesleri bigsoundbank.com'daki CC0 kayıtlardan kesilir (liste `app/sounds/LICENSE.txt`); kazanma ve kaybetme ezgileri ile arayüz sesleri kodla üretilir. Arka plan müziği yoktur (Beko, 2026-12-25). Ses profildeki **Ayarlar** sekmesinden ya da maçtaki hoparlör düğmesinden kapatılır; seçim telefonda saklanır.
 
 ### Kazanma sahnesi
 
@@ -97,7 +115,7 @@ Uygulama Compatibility (OpenGL) ile çizer. [Godot'nun listesine](https://github
 | Subsurface scattering | Yerine `backlight` ve kenar ışığı: yaprak, tüy, kumaş |
 | Planar reflection, water caustics | Su kalkınca ikisi de kaldırıldı |
 | Volumetric fog | Yerine saydam ışık huzmeleri (`shafts.gdshader`) ve uzaklık sisi |
-| Emissive bloom | `Environment` parlaması; 1'den parlak renkler parlar: hamle halkaları, boss'un vuracağı kareler, fenerler |
+| Emissive bloom | `Environment` parlaması; 1'den parlak renkler parlar: kurbağanın atlayış yolu, fenerler |
 
 120 karenin ortalaması saniyede 40 karenin altında kalırsa `main.gd` sırayla parlamayla huzmeleri ve çözünürlüğü azaltır.
 
@@ -216,7 +234,7 @@ Sunucuda (`internal/store/wallet.go`):
 - `app/` bir Godot 4.7 projesidir, çizim için Compatibility (OpenGL) kullanır. Dikey ekran.
 - Bota karşı maç telefonda, internetsiz oynanır. Bu maçta hamle süresi yoktur. Kurallar bu yüzden `app/duel.gd` içinde de var; asıl kaynak `server/internal/duel`.
 - Online maçta kurallara yalnızca sunucu karar verir.
-- Modeller koddan üretilir: `app/tools/bake.gd`.
+- Modeller koddan üretilir: `app/tools/bake.gd`; sesler: `app/tools/sounds.py`.
 
 ### Google ve Apple ile giriş
 
@@ -239,6 +257,6 @@ Sunucuda (`internal/store/wallet.go`):
 8. ~~İfadeler, maç sohbeti, engelleme ve şikâyet, uygulama içinden hesap silme~~; Google Play bir de hesap silme isteği için web sayfası ister, alan adıyla birlikte yapılacak
 9. ~~Cüzdan, Ekmek kırıntısı, mağaza ekranı~~
 10. ~~Tahta arena, boss, kazanma sahnesi, ördek yerine tavuk~~; ibik çeşitleri, oyunun yeni adı
-11. İnci satışı, reklamlar ve reklamsız paket (bkz. Gelir), sunucunun yayına alınması, ses, yayın
+11. İnci satışı, reklamlar ve reklamsız paket (bkz. Gelir), sunucunun yayına alınması, yayın
 
 İlk sürümde yok: maç dışı sohbet, klan, bölümler, özel güçler.

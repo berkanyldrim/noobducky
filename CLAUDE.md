@@ -8,6 +8,7 @@ Turn-based 1v1 chicken duel (the name is still from its duck days). Decisions: `
 - `cd server && go vet ./... && go test -race ./...`; set `ORDEK_TEST_DATABASE_URL` (PostgreSQL) or the `api` and `store` tests are skipped
 - `godot --headless --path app --import`, then `godot --headless --path app -s tests/check.gd` (Godot 4.7)
 - `godot --path app -s tools/bake.gd` rebuilds the models; it needs a display (`xvfb-run` will do)
+- `python3 app/tools/sounds.py` rebuilds the sounds; it needs numpy, ffmpeg and bigsoundbank.com
 
 ## Rules
 

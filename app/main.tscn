@@ -9,6 +9,9 @@
 [ext_resource type="Texture2D" path="res://icons/back.svg" id="back"]
 [ext_resource type="Texture2D" path="res://icons/smile.svg" id="smile"]
 [ext_resource type="Texture2D" path="res://icons/chat.svg" id="chat"]
+[ext_resource type="Texture2D" path="res://icons/foot.svg" id="foot"]
+[ext_resource type="Texture2D" path="res://icons/wing.svg" id="wing"]
+[ext_resource type="Texture2D" path="res://icons/burst.svg" id="burst"]
 [ext_resource type="PackedScene" path="res://talk.tscn" id="talk"]
 [ext_resource type="PackedScene" path="res://models/garden.scn" id="garden"]
 [ext_resource type="ArrayMesh" path="res://models/shafts.res" id="shafts"]
@@ -193,9 +196,11 @@ horizontal_alignment = 1
 theme_override_font_sizes/font_size = 26
 text = ""
 
-[node name="Balance" type="Control" parent="Panels/Top/Bar"]
-custom_minimum_size = Vector2(48, 0)
-mouse_filter = 2
+[node name="Mute" type="Button" parent="Panels/Top/Bar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 46)
+theme_type_variation = &"Paper"
+icon_alignment = 1
 
 [node name="Card" type="PanelContainer" parent="Panels/Top"]
 theme_type_variation = &"Scores"
@@ -284,20 +289,50 @@ theme_type_variation = &"Key"
 [node name="Row" type="HBoxContainer" parent="Panels/Low/Key"]
 theme_override_constants/separation = 14
 
-[node name="Swim" type="Label" parent="Panels/Low/Key/Row"]
-theme_override_colors/font_color = Color(1.0, 1.0, 1.0, 1)
-theme_override_font_sizes/font_size = 15
-text = "○ Yürü: 1 kare"
+[node name="SwimBox" type="HBoxContainer" parent="Panels/Low/Key/Row"]
+theme_override_constants/separation = 4
 
-[node name="Fly" type="Label" parent="Panels/Low/Key/Row"]
-theme_override_colors/font_color = Color(1.0, 0.824, 0.122, 1)
-theme_override_font_sizes/font_size = 15
-text = "○ Uç: düz 3 kare"
+[node name="Icon" type="TextureRect" parent="Panels/Low/Key/Row/SwimBox"]
+self_modulate = Color(0.45, 0.83, 1, 1)
+custom_minimum_size = Vector2(18, 18)
+texture = ExtResource("foot")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="Hit" type="Label" parent="Panels/Low/Key/Row"]
-theme_override_colors/font_color = Color(1.0, 0.42, 0.38, 1)
+[node name="Swim" type="Label" parent="Panels/Low/Key/Row/SwimBox"]
+theme_override_colors/font_color = Color(0.45, 0.83, 1, 1)
 theme_override_font_sizes/font_size = 15
-text = "○ GÜM!"
+text = "Yürü: 1 kare"
+
+[node name="FlyBox" type="HBoxContainer" parent="Panels/Low/Key/Row"]
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="Panels/Low/Key/Row/FlyBox"]
+self_modulate = Color(1, 0.76, 0.2, 1)
+custom_minimum_size = Vector2(18, 18)
+texture = ExtResource("wing")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Fly" type="Label" parent="Panels/Low/Key/Row/FlyBox"]
+theme_override_colors/font_color = Color(1, 0.76, 0.2, 1)
+theme_override_font_sizes/font_size = 15
+text = "Uç: düz 3 kare"
+
+[node name="HitBox" type="HBoxContainer" parent="Panels/Low/Key/Row"]
+theme_override_constants/separation = 4
+
+[node name="Icon" type="TextureRect" parent="Panels/Low/Key/Row/HitBox"]
+self_modulate = Color(1, 0.42, 0.38, 1)
+custom_minimum_size = Vector2(18, 18)
+texture = ExtResource("burst")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Hit" type="Label" parent="Panels/Low/Key/Row/HitBox"]
+theme_override_colors/font_color = Color(1, 0.42, 0.38, 1)
+theme_override_font_sizes/font_size = 15
+text = "GÜM!"
 
 [node name="Card" type="PanelContainer" parent="Panels/Low"]
 theme_type_variation = &"Card"
