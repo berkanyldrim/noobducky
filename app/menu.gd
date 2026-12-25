@@ -6,7 +6,7 @@ extends Control
 signal play_bot
 signal look_changed(loadout: Dictionary)
 
-const SLOTS := {"duck": "Ördek", "color": "Renk", "hat": "Şapka", "neck": "Boyun", "splash": "CUP!"}
+const SLOTS := {"duck": "Ördek", "color": "Renk", "hat": "Şapka", "neck": "Boyun", "splash": "CUP!"} ## what the duck wears
 const PROBLEMS := {
 	"offline": "Sunucuya ulaşılamadı. Bota karşı internetsiz oynayabilirsin.",
 	"signed_out": "Oturumun kapandı, yeniden giriş yap.",
@@ -44,11 +44,8 @@ var _asking := 0 ## goes up when a request is given up, so its answer is ignored
 
 
 func _ready() -> void:
-	%Ranked.pressed.connect(seek.bind("ranked"))
-	%Stranger.pressed.connect(seek.bind("online"))
-	%Friend.pressed.connect(func() -> void: show_sheet(%FriendSheet))
-	%Bot.pressed.connect(play_bot.emit)
-	%Card.pressed.connect(open_profile)
+	for tab: Button in [%Dress, %Themes, %Backdrops]:
+		tab.pressed.connect(_draw_wardrobe)
 	%Done.pressed.connect(_save_profile)
 	%Host.pressed.connect(func() -> void: enter("friend", "/v1/rooms", {"mode": "friend"}))
 	%Join.pressed.connect(_join)
@@ -57,7 +54,6 @@ func _ready() -> void:
 	%Copy.pressed.connect(func() -> void:
 		DisplayServer.clipboard_set(Online.invite_link(%WaitCode.text))
 		%Copy.text = "Link kopyalandı")
-	%Top100.pressed.connect(open_leaderboard)
 	%BoardBack.pressed.connect(back)
 	%Account.pressed.connect(func() -> void:
 		if Online.token:
@@ -73,6 +69,38 @@ func _ready() -> void:
 		get_node("%" + field).text_submitted.connect(func(_t: String) -> void: _account_go())
 	%Cancel.pressed.connect(back)
 	Online.profile_changed.connect(_draw_card)
+
+
+## Puts up the home screen of the current theme. Its buttons say where they go
+## in their metadata, see docs/DESIGN.md.
+func build_home() -> void:
+	for old in %Home.get_children():
+		old.free()
+	var home := Look.home().instantiate()
+	%Home.add_child(home)
+	for b: Button in home.find_children("*", "Button"):
+		if b.has_meta("go"):
+			b.pressed.connect(func() -> void: _go(b.get_meta("go")))
+	_draw_card()
+
+
+func _go(where: String) -> void:
+	match where:
+		"ranked", "online":
+			seek(where)
+		"friend":
+			show_sheet(%FriendSheet)
+		"bot":
+			play_bot.emit()
+		"board":
+			open_leaderboard()
+		"profile":
+			open_profile()
+
+
+## The player is trying looks on.
+func dressing() -> bool:
+	return %ProfileSheet.visible
 
 
 func open() -> void:
@@ -110,7 +138,6 @@ func say(text: String) -> void:
 func show_sheet(sheet: Control) -> void:
 	for s in [%Home, %ProfileSheet, %FriendSheet, %WaitSheet, %AccountSheet, %Board]:
 		s.visible = s == sheet
-	%Card.visible = sheet not in [%ProfileSheet, %AccountSheet, %Board]
 	say("")
 
 
@@ -216,22 +243,32 @@ func room_closed() -> void:
 
 # ---- profile ----
 
+## A home screen shows as much of the player as it has places for.
 func _draw_card() -> void:
 	var p := Online.profile
-	%Card/Row/Face.draw_duck(p.loadout)
-	%Name.text = p.username if p.username else p.name
-	_draw_rank(%Rank, %Bar)
-	if p.place:
-		%Rank.text += " · Dünya %d." % p.place
+	var home: Node = %Home.get_child(0)
+	var face: Face = home.find_child("Face")
+	if face:
+		face.draw_duck(p.loadout)
+	var called: Label = home.find_child("Name")
+	if not called.has_meta("fixed"):
+		called.text = p.username if p.username else p.name
+	var rank: Label = home.find_child("Rank")
+	_draw_rank(rank, home.find_child("Bar"))
+	if p.place and not rank.has_meta("short"):
+		rank.text += " · Dünya %d." % p.place
 
 
 func _draw_rank(label: Label, bar: ProgressBar) -> void:
 	var rank: Dictionary = Online.profile.rank
 	label.text = "%s · %d puan" % [Online.league_name(rank), rank.points]
+	if not bar:
+		return
 	bar.visible = rank.has("goal")
 	bar.max_value = rank.get("goal", 1)
 	bar.value = rank.points
-	var fill: StyleBoxFlat = bar.get_theme_stylebox("fill").duplicate()
+	var fill := StyleBoxFlat.new()
+	fill.set_corner_radius_all(5)
 	fill.bg_color = Online.league_color(rank)
 	bar.add_theme_stylebox_override("fill", fill)
 
@@ -247,15 +284,35 @@ func open_profile() -> void:
 	%Account.visible = Online.url != ""
 	%Stats.text = "%d maç · %d galibiyet" % [p.played, p.won]
 	_wearing = Duck.catalog()["default"].merged(p.loadout, true)
+	%Dress.button_pressed = true
+	_draw_wardrobe()
+
+
+func _owns(item: Dictionary) -> bool:
+	return item.get("starter", false) or Online.profile.owned.any(func(o: Dictionary) -> bool: return o.slot == item.slot and o.id == item.id)
+
+
+func _draw_wardrobe() -> void:
 	for c in %Wardrobe.get_children():
-		c.free()
-	for slot in Duck.catalog().slots:
-		var mine: Array = Duck.catalog().items.filter(func(i: Dictionary) -> bool:
-			return i.slot == slot and (i.get("starter", false) or p.owned.any(func(o: Dictionary) -> bool: return o.slot == slot and o.id == i.id)))
+		%Wardrobe.remove_child(c)
+		c.queue_free() # not at once: one of them may have been tapped just now
+	%Wardrobe.columns = 2 if %Dress.button_pressed else 3
+	if %Dress.button_pressed:
+		_draw_clothes()
+		return
+	var one := ButtonGroup.new()
+	for item in Duck.catalog().items:
+		if item.slot == ("theme" if %Themes.button_pressed else "versus"):
+			_add_tile(item, one)
+
+
+func _draw_clothes() -> void:
+	for slot in SLOTS:
+		var mine: Array = Duck.catalog().items.filter(func(i: Dictionary) -> bool: return i.slot == slot and _owns(i))
 		if mine.size() < 2:
 			continue # nothing to choose
 		var title := Label.new()
-		title.text = SLOTS.get(slot, slot)
+		title.text = SLOTS[slot]
 		%Wardrobe.add_child(title)
 		var row := HFlowContainer.new()
 		row.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -269,10 +326,44 @@ func open_profile() -> void:
 			b.button_pressed = item.id == _wearing[slot]
 			b.text = item.name.tr
 			b.custom_minimum_size.y = 44
-			b.pressed.connect(func() -> void:
-				_wearing[slot] = item.id
-				look_changed.emit(_wearing))
+			b.pressed.connect(_try_on.bind(item))
 			row.add_child(b)
+
+
+func _try_on(item: Dictionary) -> void:
+	_wearing[item.slot] = item.id
+	look_changed.emit(_wearing)
+
+
+## A theme or a background of the VS screen, as a small picture of itself.
+func _add_tile(item: Dictionary, one: ButtonGroup) -> void:
+	var tile: Button = preload("res://tile.tscn").instantiate()
+	%Wardrobe.add_child(tile)
+	var called: Label = tile.get_node("Box/Name")
+	called.text = item.name.tr
+	tile.accessibility_name = item.name.tr
+	if item.slot == "versus":
+		Look.backdrop(tile.get_node("Box/Picture"), item)
+	else:
+		for color in Look.THEMES[item.id].swatch:
+			var stripe := ColorRect.new()
+			stripe.color = Color(color)
+			stripe.size_flags_horizontal = SIZE_EXPAND_FILL
+			stripe.mouse_filter = MOUSE_FILTER_IGNORE
+			tile.get_node("Box/Picture/Stripes").add_child(stripe)
+	if not _owns(item):
+		tile.get_node("Box/Picture/Lock").show()
+		tile.accessibility_name += ", kilitli"
+		tile.pressed.connect(func() -> void: say("%s yakında mağazada." % item.name.tr))
+		return
+	tile.toggle_mode = true
+	tile.button_group = one
+	tile.toggled.connect(func(on: bool) -> void: called.add_theme_color_override("font_color", Look.ink(on)))
+	tile.button_pressed = item.id == _wearing[item.slot]
+	tile.pressed.connect(func() -> void:
+		say("")
+		_try_on(item)
+		_draw_wardrobe())
 
 
 func _save_profile() -> void:
@@ -400,8 +491,7 @@ func open_leaderboard() -> void:
 func _add_row(p: Dictionary) -> void:
 	var row: PanelContainer = preload("res://board_row.tscn").instantiate()
 	%Rows.add_child(row)
-	if p.get("you"):
-		row.theme_type_variation = "SeatOn"
+	Look.light_up(row, p.get("you", false))
 	row.get_node("Row/Place").text = "%d." % p.place
 	row.get_node("Row/Name").text = p.username
 	row.get_node("Row/Points").text = "%s · %d" % [Online.league_name(p.rank), p.rank.points]

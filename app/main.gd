@@ -54,7 +54,10 @@ func _ready() -> void:
 	%Next.pressed.connect(_on_next)
 	%Back.pressed.connect(_on_back)
 	menu.play_bot.connect(func() -> void: start_match(level))
-	menu.look_changed.connect(ducks[0].wear)
+	menu.look_changed.connect(wear)
+	Online.profile_changed.connect(func() -> void: # the server may know a newer look
+		if not mode and not menu.dressing():
+			wear(Online.profile.loadout))
 	Online.snapshot.connect(_on_snapshot)
 	Online.room_closed.connect(_on_room_closed)
 	get_tree().quit_on_go_back = false
@@ -66,6 +69,15 @@ func _ready() -> void:
 	show_menu()
 
 
+## The player's own look: the duck's clothes and the theme of everything else.
+func wear(loadout: Dictionary) -> void:
+	ducks[0].wear(loadout)
+	if Look.of(loadout) != Look.current:
+		Look.paint(Look.of(loadout))
+		Look.dress(self)
+		menu.build_home()
+
+
 func show_menu() -> void:
 	mode = ""
 	clear_round()
@@ -73,7 +85,7 @@ func show_menu() -> void:
 	duel = Duel.new()
 	pond.reset(duel)
 	pond.mark(0, 0, [])
-	ducks[0].wear(Online.profile.loadout)
+	wear(Online.profile.loadout)
 	ducks[0].stand(Pond.at(MENU_CELL))
 	ducks[0].facing = 0
 	ducks[1].hide()
@@ -374,9 +386,10 @@ func show_state() -> void:
 	var mine := duel.moves(0) if my_turn() else PackedInt32Array()
 	pond.mark(duel.pos[0], duel.pos[1], mine)
 	%Score.text = "%d – %d" % score
+	%Title.text = "Raunt %d" % maxi(1, shown_round if online() else score[0] + score[1] + int(not over))
 	for i in 2:
 		var panel: PanelContainer = [%Me, %Rival][i]
-		panel.theme_type_variation = "SeatOn" if not duel.reason and duel.turn == i else "Seat"
+		Look.light_up(panel, not duel.reason and duel.turn == i)
 		panel.get_node("Row/Box/Moves").text = "%d hamle" % duel.moves(i).size()
 	show_clock()
 	%Next.visible = over and (mode == "bot" or latest.phase == "finished")

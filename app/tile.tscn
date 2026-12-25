@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://icons/lock.svg" id="lock"]
+
+[sub_resource type="StyleBoxFlat" id="shade"]
+bg_color = Color(0, 0, 0, 0.55)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[node name="Tile" type="Button"]
+custom_minimum_size = Vector2(0, 108)
+size_flags_horizontal = 3
+theme_type_variation = &"Chip"
+
+[node name="Box" type="VBoxContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = -6.0
+offset_bottom = -4.0
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="Picture" type="ColorRect" parent="Box"]
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Stripes" type="HBoxContainer" parent="Box/Picture"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Lock" type="Panel" parent="Box/Picture"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -16.0
+offset_top = -16.0
+offset_right = 16.0
+offset_bottom = 16.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("shade")
+
+[node name="Icon" type="TextureRect" parent="Box/Picture/Lock"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = -6.0
+offset_bottom = -6.0
+mouse_filter = 2
+texture = ExtResource("lock")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="Box"]
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+text_overrun_behavior = 3
+text = ""

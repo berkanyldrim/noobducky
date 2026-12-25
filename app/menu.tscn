@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://menu.gd" id="menu"]
-[ext_resource type="PackedScene" path="res://face.tscn" id="face"]
+
+[sub_resource type="ButtonGroup" id="kinds"]
 
 [node name="Menu" type="Control"]
 layout_mode = 3
@@ -15,66 +16,6 @@ offset_right = 183.0
 offset_bottom = -12.0
 mouse_filter = 2
 script = ExtResource("menu")
-
-[node name="Head" type="VBoxContainer" parent="."]
-anchors_preset = 10
-anchor_right = 1.0
-mouse_filter = 2
-theme_override_constants/separation = 0
-
-[node name="Title" type="Label" parent="Head"]
-theme_type_variation = &"Heavy"
-horizontal_alignment = 1
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_shadow_color = Color(0.173, 0.42, 0.165, 1)
-theme_override_constants/shadow_offset_x = 0
-theme_override_constants/shadow_offset_y = 3
-theme_override_font_sizes/font_size = 32
-text = "Noob Ducky"
-
-[node name="Card" type="Button" parent="Head"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 62)
-accessibility_name = "Profilim"
-theme_type_variation = &"Paper"
-text = ""
-
-[node name="Row" type="HBoxContainer" parent="Head/Card"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 10.0
-offset_right = -16.0
-mouse_filter = 2
-theme_override_constants/separation = 10
-
-[node name="Face" parent="Head/Card/Row" instance=ExtResource("face")]
-
-[node name="Box" type="VBoxContainer" parent="Head/Card/Row"]
-size_flags_horizontal = 3
-size_flags_vertical = 4
-mouse_filter = 2
-theme_override_constants/separation = -5
-
-[node name="Name" type="Label" parent="Head/Card/Row/Box"]
-unique_name_in_owner = true
-theme_override_font_sizes/font_size = 18
-text = ""
-
-[node name="Rank" type="Label" parent="Head/Card/Row/Box"]
-unique_name_in_owner = true
-theme_override_font_sizes/font_size = 14
-text = ""
-
-[node name="Bar" type="ProgressBar" parent="Head/Card/Row/Box"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 8)
-mouse_filter = 2
-show_percentage = false
-
-[node name="Go" type="Label" parent="Head/Card/Row"]
-theme_override_font_sizes/font_size = 15
-text = "Profil ›"
 
 [node name="Sheets" type="VBoxContainer" parent="."]
 unique_name_in_owner = true
@@ -94,39 +35,10 @@ autowrap_mode = 2
 theme_override_font_sizes/font_size = 16
 text = ""
 
-[node name="Home" type="VBoxContainer" parent="Sheets"]
+[node name="Home" type="MarginContainer" parent="Sheets"]
 unique_name_in_owner = true
+size_flags_vertical = 3
 mouse_filter = 2
-theme_override_constants/separation = 10
-
-[node name="Ranked" type="Button" parent="Sheets/Home"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 58)
-text = "Dereceli"
-
-[node name="Stranger" type="Button" parent="Sheets/Home"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 50)
-theme_type_variation = &"Paper"
-text = "Online"
-
-[node name="Friend" type="Button" parent="Sheets/Home"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 50)
-theme_type_variation = &"Paper"
-text = "Arkadaşınla oyna"
-
-[node name="Bot" type="Button" parent="Sheets/Home"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 50)
-theme_type_variation = &"Paper"
-text = "Botla oyna"
-
-[node name="Top100" type="Button" parent="Sheets/Home"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 50)
-theme_type_variation = &"Paper"
-text = "Dünya sıralaması"
 
 [node name="ProfileSheet" type="PanelContainer" parent="Sheets"]
 unique_name_in_owner = true
@@ -166,9 +78,42 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 12)
 show_percentage = false
 
+[node name="Kinds" type="PanelContainer" parent="Sheets/ProfileSheet/Box"]
+theme_type_variation = &"Dark"
+
+[node name="Row" type="HBoxContainer" parent="Sheets/ProfileSheet/Box/Kinds"]
+theme_override_constants/separation = 4
+
+[node name="Dress" type="Button" parent="Sheets/ProfileSheet/Box/Kinds/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Tab"
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("kinds")
+text = "Ördeğim"
+
+[node name="Themes" type="Button" parent="Sheets/ProfileSheet/Box/Kinds/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Tab"
+toggle_mode = true
+button_group = SubResource("kinds")
+text = "Tema"
+
+[node name="Backdrops" type="Button" parent="Sheets/ProfileSheet/Box/Kinds/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Tab"
+toggle_mode = true
+button_group = SubResource("kinds")
+text = "VS ekranı"
+
 [node name="Wardrobe" type="GridContainer" parent="Sheets/ProfileSheet/Box"]
 unique_name_in_owner = true
-columns = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 6
 

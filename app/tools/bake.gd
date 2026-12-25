@@ -532,7 +532,7 @@ func bake_garden() -> void:
 			var reed := place(Vector3(p[0] + randf_range(-.16, .16), 0, p[1] + randf_range(-.16, .16)), Vector3(randf_range(-.14, .14), 0, randf_range(-.14, .14)), Vector3.ONE * randf_range(.75, 1.1))
 			stems.append(reed * place(Vector3(0, .5, 0)))
 			tips.append(reed * place(Vector3(0, 1.02, 0), Vector3.ZERO, Vector3(.055, .15, .055)))
-	add(root, merge(cylinder(.018, .026, 1, 6), stems), mat("58a83c", .8))
+	add(root, merge(cylinder(.018, .026, 1, 6), stems), mat("58a83c", .8, "reed"))
 	add(root, merge(sphere(1, 12, 8), tips), mat("8a5128", .8))
 	save_scene(root, "models/garden")
 
@@ -570,14 +570,14 @@ func bake_ground(root: Node3D) -> void:
 
 func bake_house(root: Node3D) -> void:
 	var h := group(root, "house", Vector3(0, .1, -5.35))
-	var wood := mat("ffd9a0", .8)
+	var wood := mat("ffd9a0", .8, "wall")
 	var dark := mat("5a3320", 1)
 	add(h, box(1.5, .95, 1), wood, Vector3(0, .5, 0))
 	var gable := PrismMesh.new()
 	gable.size = Vector3(1.5, .62, 1)
 	add(h, gable, wood, Vector3(0, 1.28, 0))
 	for s: int in [-1, 1]:
-		add(h, box(1.14, .1, 1.3), mat("e03a30", .6), Vector3(s * .43, 1.29, .03), Vector3.ONE, Vector3(0, 0, -s * .69))
+		add(h, box(1.14, .1, 1.3), mat("e03a30", .6, "roof"), Vector3(s * .43, 1.29, .03), Vector3.ONE, Vector3(0, 0, -s * .69))
 	add(h, box(.54, .42, .02), dark, Vector3(0, .25, .5))
 	add(h, cylinder(.27, .27, .02, 24), dark, Vector3(0, .46, .5), Vector3.ONE, Vector3(PI / 2, 0, 0))
 	add(h, cylinder(.12, .12, .02, 20), mat("7fd3ee", .2), Vector3(0, 1.16, .5), Vector3.ONE, Vector3(PI / 2, 0, 0))

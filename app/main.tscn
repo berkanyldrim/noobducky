@@ -6,13 +6,12 @@
 [ext_resource type="PackedScene" path="res://menu.tscn" id="menu"]
 [ext_resource type="PackedScene" path="res://versus.tscn" id="versus"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="water"]
+[ext_resource type="Texture2D" path="res://icons/back.svg" id="back"]
 [ext_resource type="PackedScene" path="res://models/garden.scn" id="garden"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_look"]
 sky_top_color = Color(1, 1, 1, 1)
 sky_horizon_color = Color(0.7, 0.88, 1, 1)
-ground_bottom_color = Color(0.36, 0.5, 0.24, 1)
-ground_horizon_color = Color(0.55, 0.75, 0.4, 1)
 sun_angle_max = 0.0
 
 [sub_resource type="Sky" id="sky"]
@@ -21,14 +20,11 @@ radiance_size = 2
 
 [sub_resource type="Environment" id="air"]
 background_mode = 1
-background_color = Color(0.56, 0.83, 0.42, 1)
 sky = SubResource("sky")
 ambient_light_source = 3
-ambient_light_energy = 0.17
 reflected_light_source = 2
 fog_enabled = true
 fog_mode = 1
-fog_light_color = Color(0.66, 0.87, 0.52, 1)
 fog_density = 1.0
 fog_sky_affect = 0.0
 fog_depth_begin = 17.0
@@ -50,8 +46,6 @@ environment = SubResource("air")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-56.7, -56.3, 0)
-light_color = Color(1, 0.94, 0.82, 1)
-light_energy = 0.46
 shadow_enabled = true
 shadow_bias = 0.03
 shadow_normal_bias = 1.0
@@ -64,6 +58,8 @@ fov = 42.0
 far = 60.0
 
 [node name="Garden" parent="." instance=ExtResource("garden")]
+
+[node name="Extra" type="Node3D" parent="."]
 
 [node name="Pond" type="Node3D" parent="."]
 script = ExtResource("pond")
@@ -84,34 +80,32 @@ offset_left = -183.0
 offset_top = 10.0
 offset_right = 183.0
 mouse_filter = 2
-theme_override_constants/separation = 0
+theme_override_constants/separation = 12
 
 [node name="Bar" type="HBoxContainer" parent="Panels/Top"]
 
 [node name="Back" type="Button" parent="Panels/Top/Bar"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 44)
+custom_minimum_size = Vector2(48, 46)
 theme_type_variation = &"Paper"
 accessibility_name = "Menüye dön"
-text = "‹"
+icon = ExtResource("back")
+icon_alignment = 1
 
 [node name="Title" type="Label" parent="Panels/Top/Bar"]
+unique_name_in_owner = true
 size_flags_horizontal = 3
-theme_type_variation = &"Heavy"
+theme_type_variation = &"Title"
 horizontal_alignment = 1
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_shadow_color = Color(0.173, 0.42, 0.165, 1)
-theme_override_constants/shadow_offset_x = 0
-theme_override_constants/shadow_offset_y = 3
-theme_override_font_sizes/font_size = 32
-text = "Noob Ducky"
+theme_override_font_sizes/font_size = 26
+text = ""
 
 [node name="Balance" type="Control" parent="Panels/Top/Bar"]
 custom_minimum_size = Vector2(48, 0)
 mouse_filter = 2
 
 [node name="Card" type="PanelContainer" parent="Panels/Top"]
-theme_type_variation = &"Card"
+theme_type_variation = &"Scores"
 
 [node name="Row" type="HBoxContainer" parent="Panels/Top/Card"]
 
@@ -128,7 +122,7 @@ unique_name_in_owner = true
 
 [node name="Box" type="VBoxContainer" parent="Panels/Top/Card/Row/Me/Row"]
 size_flags_horizontal = 3
-theme_override_constants/separation = -10
+theme_override_constants/separation = -1
 
 [node name="Name" type="Label" parent="Panels/Top/Card/Row/Me/Row/Box"]
 horizontal_alignment = 0
@@ -158,7 +152,7 @@ theme_override_constants/separation = 7
 
 [node name="Box" type="VBoxContainer" parent="Panels/Top/Card/Row/Rival/Row"]
 size_flags_horizontal = 3
-theme_override_constants/separation = -10
+theme_override_constants/separation = -1
 
 [node name="Name" type="Label" parent="Panels/Top/Card/Row/Rival/Row/Box"]
 horizontal_alignment = 2
@@ -217,11 +211,11 @@ theme_type_variation = &"Card"
 
 [node name="Message" type="Label" parent="Panels/Low/Card"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 48)
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 18
 text = ""
 
 [node name="Next" type="Button" parent="Panels/Low"]

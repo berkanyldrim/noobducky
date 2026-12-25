@@ -1,6 +1,6 @@
 {
-  "slots": ["duck", "color", "hat", "neck", "splash"],
-  "default": {"duck": "classic", "color": "yellow", "hat": "propeller", "neck": "scarf_blue", "splash": "water"},
+  "slots": ["duck", "color", "hat", "neck", "splash", "theme", "versus"],
+  "default": {"duck": "classic", "color": "yellow", "hat": "propeller", "neck": "scarf_blue", "splash": "water", "theme": "sun", "versus": "rays"},
   "items": [
     {"id": "classic", "slot": "duck", "starter": true, "name": {"tr": "Klasik Ördek", "en": "Classic Duck"}},
     {"id": "yellow", "slot": "color", "starter": true, "name": {"tr": "Sarı", "en": "Yellow"}, "body": "#ffc91f", "wing": "#ffb300"},
@@ -10,6 +10,15 @@
     {"id": "straw", "slot": "hat", "starter": true, "name": {"tr": "Hasır Şapka", "en": "Straw Hat"}},
     {"id": "scarf_blue", "slot": "neck", "starter": true, "name": {"tr": "Mavi Fular", "en": "Blue Scarf"}},
     {"id": "scarf_red", "slot": "neck", "starter": true, "name": {"tr": "Kırmızı Fular", "en": "Red Scarf"}},
-    {"id": "water", "slot": "splash", "starter": true, "name": {"tr": "Su Sıçraması", "en": "Water Splash"}}
+    {"id": "water", "slot": "splash", "starter": true, "name": {"tr": "Su Sıçraması", "en": "Water Splash"}},
+    {"id": "sun", "slot": "theme", "starter": true, "name": {"tr": "Güneşli Gölet", "en": "Sunny Pond"}},
+    {"id": "night", "slot": "theme", "starter": true, "name": {"tr": "Fener Gecesi", "en": "Lantern Night"}},
+    {"id": "lotus", "slot": "theme", "starter": true, "name": {"tr": "Nilüfer Bahçesi", "en": "Lotus Garden"}},
+    {"id": "rays", "slot": "versus", "starter": true, "name": {"tr": "Güneş Işınları", "en": "Sunbeams"}, "ink": "#0e3f5c"},
+    {"id": "ripples", "slot": "versus", "starter": true, "name": {"tr": "Su Halkaları", "en": "Ripples"}, "ink": "#0e3f5c"},
+    {"id": "lanterns", "slot": "versus", "name": {"tr": "Uçan Fenerler", "en": "Sky Lanterns"}, "ink": "#ffffff"},
+    {"id": "blossom", "slot": "versus", "name": {"tr": "Çiçek Yağmuru", "en": "Blossom Rain"}, "ink": "#6b1c3d"},
+    {"id": "aurora", "slot": "versus", "name": {"tr": "Kuzey Işıkları", "en": "Northern Lights"}, "ink": "#ffffff"},
+    {"id": "royal", "slot": "versus", "name": {"tr": "Kraliyet", "en": "Royal"}, "ink": "#ffffff"}
   ]
 }

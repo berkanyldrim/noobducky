@@ -28,6 +28,8 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 | `hat` | Şapka |
 | `neck` | Boyun aksesuarı |
 | `splash` | CUP! efekti |
+| `theme` | Oyunun teması: ekranlar, yazı tipi, gölet ve bahçe renkleri. Yalnızca seçen görür |
+| `versus` | VS ekranındaki arka plan. Herkes kendi yarısını seçer, rakip de görür |
 
 - Liste `config/cosmetics.json` içindedir. Yeni eşya veya yeni yuva (örneğin uçuş izi) oraya eklenir, sunucu kodu değişmez.
 - Sunucu seçimi listeden doğrular ve iki oyuncunun görünümünü maç bilgisiyle gönderir.
@@ -37,7 +39,36 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
   - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`. `wet` sudaki halidir: ördek baş aşağı, ayakları yukarıda; `fall` bu duruşta biter.
   - Bu şartları `app/tests/check.gd` denetler.
 - Uygulamada her eşya bir sahnedir: `app/cosmetics/<yuva>/<id>.scn`. Renk yalnızca listedeki iki değerdir.
+- **VS arka planı** bir gölgelendiricidir: `app/cosmetics/versus/<id>.gdshader`. Listedeki `ink`, üstündeki yazının rengidir. 2'si herkesindir (Güneş Işınları, Su Halkaları), 4'ü satılıktır.
 - Şapkalar bir kez yapılır, bu şartlara uyan her ördeğe takılır. Büyük kafalı bir ördek için ölçek, bağlantı noktasında ayarlanır.
+
+## Temalar
+
+Üç tema herkesindir, oyuncu profilinden değiştirir: **Güneşli Gölet**, **Fener Gecesi**, **Nilüfer Bahçesi**. Ördekler temayla değişmez.
+
+- Renkler, kutu biçimleri ve yazı tipleri `app/look.gd` içindedir. Ekranlar renk yazmaz, temadan alır.
+- Her temanın ana menüsü ayrı bir sahnedir: `app/cosmetics/theme/<id>.tscn`.
+  - Bir düğmenin nereye gittiğini `go` bilgisi söyler: `ranked`, `online`, `friend`, `bot`, `board`, `profile`.
+  - `Name` ve `Rank` yazıları zorunlu, `Face` ve `Bar` isteğe bağlıdır.
+- Bu şartları `app/tests/check.gd` denetler.
+
+## Gelir
+
+Karar 25 Aralık 2026'da verildi, henüz kodlanmadı.
+
+- **İki para:** *oyun parası* oynayarak ve ödüllü reklamla kazanılır. *Özel para* yalnızca gerçek parayla satılır.
+- **Kozmetikler** özel parayla alınır, satılık VS arka planları dahil. Her eşyanın para birimi ve fiyatı `config/cosmetics.json` içinde durur; basit eşyaların oyun parasıyla satılması henüz karara bağlanmadı.
+- **Ödüllü reklam:** oyuncu isterse izler, oyun parası alır.
+- **Geçiş reklamı:** 5 maçta bir, yalnızca maç bittikten sonra. Sayı sunucu ayarıdır, sürüm çıkmadan değişir.
+- **Reklamsız paket:** özel parayla bir kez alınır, geçiş reklamını kaldırır. Ödüllü reklam isteğe bağlı kalır.
+- **Satılmaz:** maçı ya da ligi etkileyen hiçbir şey.
+
+Sunucuda nasıl olacak:
+
+- Cüzdan sunucudadır, uygulama yalnızca gösterir. Her artış ve azalış bir deftere yazılır (`wallet_entries`: oyuncu, para birimi, miktar, sebep, tekil kaynak kimliği); bakiye defterin toplamıyla tutar.
+- Tekil kaynak kimliği aynı ödemenin ya da aynı reklam ödülünün iki kez yazılmasını engeller.
+- Eşya alımı tek veritabanı işlemidir: bakiye denetlenir, düşülür, `player_items` satırı eklenir.
+- Özel para ancak mağaza makbuzu sunucuda doğrulanınca, reklam ödülü ancak reklam ağının sunucuya imzalı bildirimiyle yazılır. İade edilen ödeme geri düşülür.
 
 ## Yaklaşımlar
 
@@ -119,7 +150,8 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 3. ~~Uygulamada arkadaşla maç~~
 4. ~~Rastgele eşleşme, kalıcı hesap ve veritabanı, ligler~~
 5. ~~Hesaplar, davet linki, VS ekranı, dünya sıralaması~~
-6. Uygulamada Google ve Apple düğmeleri (mağaza hesaplarından kimlikler gerekir), iPhone'da davet linki, uygulama içinden hesap silme (mağazalar şart koşar)
-7. Sunucunun yayına alınması, kozmetik mağazası, ödüllü reklam, ses, yayın
+6. ~~Temalar ve VS arka planları~~
+7. Uygulamada Google ve Apple düğmeleri (mağaza hesaplarından kimlikler gerekir), iPhone'da davet linki, uygulama içinden hesap silme (mağazalar şart koşar)
+8. Cüzdan, mağaza ve reklamlar (bkz. Gelir), sunucunun yayına alınması, ses, yayın
 
 İlk sürümde yok: sohbet, klan, bölümler, boss, özel güçler.
