@@ -26,7 +26,7 @@ func TestPlayers(t *testing.T) {
 	if err := s.Edit(ctx, "a", "Ann", cosmetics.Loadout{"hat": "straw"}); err != nil {
 		t.Fatal(err)
 	}
-	if now, err := s.Record(match.Friend, "a", "b"); err != nil || now[0].Points != 0 {
+	if now, err := s.Record(match.Friend, "a", "b", false); err != nil || now[0].Rank.Points != 0 {
 		t.Fatal(now, err)
 	}
 	// a and b beat each other at the same time: no deadlock, no lost update
@@ -37,7 +37,7 @@ func TestPlayers(t *testing.T) {
 			if i%2 == 1 {
 				w, l = l, w
 			}
-			if _, err := s.Record(match.Ranked, w, l); err != nil {
+			if _, err := s.Record(match.Ranked, w, l, false); err != nil {
 				t.Error(err)
 			}
 		})
@@ -128,4 +128,65 @@ func TestPlaceMatchesTheLeaderboard(t *testing.T) {
 	if p, err := s.Player(t.Context(), top[80].ID); err != nil || p.Place != 1 {
 		t.Fatal(p.Place, err)
 	}
+}
+
+func TestWallet(t *testing.T) {
+	s, db := storetest.NewURL(t)
+	s.Earn = cosmetics.Earn{Win: 20, Loss: 8, Day: 50}
+	for _, id := range []string{"a", "b"} {
+		storetest.Exec(t, db, `INSERT INTO players (id, username, username_key, name) VALUES ($1, $1, $1, 'x')`, id)
+	}
+	play := func(winner, loser string, forfeit bool, want ...int) {
+		t.Helper()
+		out, err := s.Record(match.Online, winner, loser, forfeit)
+		if err != nil || out[0].Earned != want[0] || out[1].Earned != want[1] {
+			t.Fatal(out, err)
+		}
+	}
+	purse := func(id string) store.Player {
+		t.Helper()
+		p, err := s.Player(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	play("a", "b", false, 20, 8)
+	play("a", "b", true, 20, 0)
+	if p := purse("a"); p.Crumbs != 40 || p.Played != 2 {
+		t.Fatalf("%+v", p)
+	}
+	play("a", "", false, 10, 0) // the day's limit
+	play("a", "", false, 0, 0)
+	if p := purse("a"); p.Crumbs != 50 || p.Played != 2 {
+		t.Fatalf("a bot match changed the record: %+v", p)
+	}
+	storetest.Exec(t, db, `UPDATE wallet_entries SET created_at = now() - interval '25 hours'`)
+	play("a", "", false, 20, 0)
+
+	// the same item many times at once is paid for once
+	pink := cosmetics.Item{Ref: cosmetics.Ref{Slot: "color", ID: "pink"}, Price: 60, Currency: cosmetics.Crumbs}
+	var wg sync.WaitGroup
+	for range 10 {
+		wg.Go(func() {
+			if err := s.Buy(t.Context(), "a", pink); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if p := purse("a"); p.Crumbs != 10 || len(p.Owned) != 1 {
+		t.Fatalf("%+v", p)
+	}
+	for _, it := range []cosmetics.Item{{Ref: cosmetics.Ref{Slot: "color", ID: "mint"}, Price: 11, Currency: cosmetics.Crumbs},
+		{Ref: cosmetics.Ref{Slot: "versus", ID: "royal"}, Price: 1, Currency: cosmetics.Pearls}} {
+		if err := s.Buy(t.Context(), "a", it); !errors.Is(err, store.ErrPoor) {
+			t.Fatal("bought without the money", err)
+		}
+	}
+	if p := purse("a"); p.Crumbs != 10 || len(p.Owned) != 1 {
+		t.Fatalf("a refused purchase left something: %+v", p)
+	}
+	// 70 earned, 60 spent
+	storetest.Exec(t, db, `DO $$ BEGIN ASSERT (SELECT sum(amount) FROM wallet_entries WHERE player_id = 'a') = 10; END $$`)
 }

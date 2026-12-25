@@ -279,6 +279,15 @@ func TestMatchOverHTTP(t *testing.T) {
 	if me := ann.send(200, "GET", "/v1/me", nil); len(me["owned"].([]any)) != 1 {
 		t.Fatalf("owned %v", me)
 	}
+	storetest.Exec(t, db, `DELETE FROM player_items`)
+	storetest.Exec(t, db, `UPDATE players SET crumbs = 10000 WHERE username = 'Ann'`)
+	ann.send(422, "PUT", "/v1/me", obj{"name": "Ann", "loadout": obj{"color": "pink", "hat": "straw"}})
+	ann.call(422, "/v1/shop", obj{"slot": "hat", "id": "straw"})
+	ann.call(409, "/v1/shop", obj{"slot": "versus", "id": "royal"})
+	if me := ann.call(200, "/v1/shop", obj{"slot": "color", "id": "pink"}); me["crumbs"].(float64) >= 10000 || len(me["owned"].([]any)) != 1 {
+		t.Fatalf("bought %v", me)
+	}
+	ann.send(200, "PUT", "/v1/me", obj{"name": "Ann", "loadout": obj{"color": "pink", "hat": "straw"}})
 	storetest.Exec(t, db, `UPDATE players SET played = 1, won = 1 WHERE username = 'Bob'`)
 	if top := ann.send(200, "GET", "/v1/leaderboard", nil)["players"].([]any); len(top) != 1 || top[0].(obj)["username"] != "Bob" || top[0].(obj)["you"] != nil {
 		t.Fatalf("leaderboard %v", top)

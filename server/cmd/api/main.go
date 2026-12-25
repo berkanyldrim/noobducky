@@ -85,6 +85,7 @@ func run() error {
 		return err
 	}
 	defer players.Close()
+	players.Earn = looks.Earn
 	botLook, err := looks.Dress(cosmetics.Loadout{"color": "white", "hat": "straw", "neck": "scarf_red"}, nil)
 	if err != nil {
 		return err

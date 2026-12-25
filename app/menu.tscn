@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://menu.gd" id="menu"]
+[ext_resource type="Texture2D" path="res://icons/crumbs.svg" id="crumbs"]
+[ext_resource type="Texture2D" path="res://icons/pearls.svg" id="pearls"]
 
 [sub_resource type="ButtonGroup" id="kinds"]
 
@@ -351,5 +353,71 @@ size_flags_horizontal = 3
 [node name="BoardBack" type="Button" parent="Sheets/Board/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)
+theme_type_variation = &"Plain"
+text = "Geri"
+
+[node name="Shop" type="PanelContainer" parent="Sheets"]
+unique_name_in_owner = true
+visible = false
+theme_type_variation = &"Sheet"
+
+[node name="Box" type="VBoxContainer" parent="Sheets/Shop"]
+theme_override_constants/separation = 8
+
+[node name="Head" type="HBoxContainer" parent="Sheets/Shop/Box"]
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Sheets/Shop/Box/Head"]
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "Mağaza"
+
+[node name="Crumbs" type="Button" parent="Sheets/Shop/Box/Head"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+mouse_filter = 2
+focus_mode = 0
+theme_type_variation = &"Chip"
+theme_override_colors/icon_normal_color = Color(1, 1, 1, 1)
+theme_override_colors/icon_hover_color = Color(1, 1, 1, 1)
+theme_override_constants/icon_max_width = 22
+icon = ExtResource("crumbs")
+text = "0"
+
+[node name="Pearls" type="Button" parent="Sheets/Shop/Box/Head"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+mouse_filter = 2
+focus_mode = 0
+theme_type_variation = &"Chip"
+theme_override_colors/icon_normal_color = Color(1, 1, 1, 1)
+theme_override_colors/icon_hover_color = Color(1, 1, 1, 1)
+theme_override_constants/icon_max_width = 22
+icon = ExtResource("pearls")
+text = "0"
+
+[node name="Shelf" type="GridContainer" parent="Sheets/Shop/Box"]
+unique_name_in_owner = true
+columns = 4
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="ShopNote" type="Label" parent="Sheets/Shop/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 15
+text = ""
+
+[node name="Buy" type="Button" parent="Sheets/Shop/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+text = ""
+
+[node name="ShopBack" type="Button" parent="Sheets/Shop/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
 theme_type_variation = &"Plain"
 text = "Geri"

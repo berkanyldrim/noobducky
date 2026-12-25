@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://icons/lock.svg" id="lock"]
+[ext_resource type="PackedScene" path="res://face.tscn" id="face"]
+[ext_resource type="Texture2D" path="res://icons/crumbs.svg" id="crumbs"]
 
 [sub_resource type="StyleBoxFlat" id="shade"]
 bg_color = Color(0, 0, 0, 0.55)
@@ -36,6 +38,19 @@ anchor_bottom = 1.0
 mouse_filter = 2
 theme_override_constants/separation = 0
 
+[node name="Face" parent="Box/Picture" instance=ExtResource("face")]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -27.0
+offset_top = -27.0
+offset_right = 27.0
+offset_bottom = 27.0
+across = 54
+
 [node name="Lock" type="Panel" parent="Box/Picture"]
 visible = false
 anchors_preset = 8
@@ -67,4 +82,21 @@ stretch_mode = 5
 theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
 text_overrun_behavior = 3
+text = ""
+
+[node name="Price" type="HBoxContainer" parent="Box"]
+visible = false
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Box/Price"]
+custom_minimum_size = Vector2(16, 16)
+mouse_filter = 2
+texture = ExtResource("crumbs")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Amount" type="Label" parent="Box/Price"]
+theme_override_font_sizes/font_size = 14
 text = ""

@@ -18,3 +18,4 @@
 - Accounts can be deleted in the app.
 - Server: a player's world rank no longer counts the whole table on every call, two players waiting at once are both found by later ones, and passwords are hashed before a database connection is taken.
 - Design document: currencies are named İnci and Ekmek kırıntısı, and a few simple items cost Ekmek kırıntısı.
+- Wallet and shop: matches on the server pay Ekmek kırıntısı up to a daily limit, every change is written to a ledger, and four new duck colours cost it. Items for İnci are shown but cannot be bought yet.
