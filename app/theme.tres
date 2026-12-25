@@ -1,0 +1,129 @@
+[gd_resource type="Theme" load_steps=11 format=3]
+
+[ext_resource type="FontFile" path="res://fonts/Baloo2.ttf" id="font"]
+
+[sub_resource type="FontVariation" id="bold"]
+base_font = ExtResource("font")
+variation_opentype = {
+2003265652: 700
+}
+
+[sub_resource type="FontVariation" id="heavy"]
+base_font = ExtResource("font")
+variation_opentype = {
+2003265652: 800
+}
+
+[sub_resource type="StyleBoxFlat" id="card"]
+bg_color = Color(1, 0.992, 0.949, 1)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+content_margin_left = 5.0
+content_margin_top = 5.0
+content_margin_right = 5.0
+content_margin_bottom = 5.0
+shadow_color = Color(0.847, 0.788, 0.553, 1)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="seat"]
+bg_color = Color(1, 0.808, 0.18, 0)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+content_margin_left = 12.0
+content_margin_top = 2.0
+content_margin_right = 12.0
+content_margin_bottom = 2.0
+
+[sub_resource type="StyleBoxFlat" id="seat_on"]
+bg_color = Color(1, 0.808, 0.18, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+content_margin_left = 12.0
+content_margin_top = 2.0
+content_margin_right = 12.0
+content_margin_bottom = 2.0
+
+[sub_resource type="StyleBoxFlat" id="dark"]
+bg_color = Color(0.059, 0.353, 0.388, 1)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="key"]
+bg_color = Color(0.059, 0.353, 0.388, 1)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+content_margin_left = 14.0
+content_margin_top = 1.0
+content_margin_right = 14.0
+content_margin_bottom = 1.0
+
+[sub_resource type="StyleBoxFlat" id="tab"]
+bg_color = Color(1, 0.992, 0.949, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="go"]
+bg_color = Color(1, 0.808, 0.18, 1)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+shadow_color = Color(0.816, 0.557, 0, 1)
+shadow_size = 1
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxEmpty" id="none"]
+
+[resource]
+default_font = SubResource("bold")
+default_font_size = 17
+Label/colors/font_color = Color(0.071, 0.267, 0.294, 1)
+Card/base_type = &"PanelContainer"
+Card/styles/panel = SubResource("card")
+Seat/base_type = &"PanelContainer"
+Seat/styles/panel = SubResource("seat")
+SeatOn/base_type = &"PanelContainer"
+SeatOn/styles/panel = SubResource("seat_on")
+Dark/base_type = &"PanelContainer"
+Dark/styles/panel = SubResource("dark")
+Key/base_type = &"PanelContainer"
+Key/styles/panel = SubResource("key")
+Heavy/base_type = &"Label"
+Heavy/fonts/font = SubResource("heavy")
+Button/colors/font_color = Color(0.29, 0.184, 0, 1)
+Button/colors/font_hover_color = Color(0.29, 0.184, 0, 1)
+Button/colors/font_pressed_color = Color(0.29, 0.184, 0, 1)
+Button/colors/font_focus_color = Color(0.29, 0.184, 0, 1)
+Button/font_sizes/font_size = 19
+Button/styles/normal = SubResource("go")
+Button/styles/hover = SubResource("go")
+Button/styles/pressed = SubResource("go")
+Button/styles/focus = SubResource("none")
+Tab/base_type = &"Button"
+Tab/colors/font_color = Color(1, 1, 1, 1)
+Tab/colors/font_hover_color = Color(1, 1, 1, 1)
+Tab/colors/font_focus_color = Color(1, 1, 1, 1)
+Tab/colors/font_pressed_color = Color(0.071, 0.267, 0.294, 1)
+Tab/colors/font_hover_pressed_color = Color(0.071, 0.267, 0.294, 1)
+Tab/font_sizes/font_size = 16
+Tab/styles/normal = SubResource("none")
+Tab/styles/hover = SubResource("none")
+Tab/styles/pressed = SubResource("tab")
+Tab/styles/hover_pressed = SubResource("tab")

@@ -6,11 +6,13 @@ Turn-based 1v1 duck duel. Decisions: `docs/DESIGN.md` (source of truth, Turkish)
 ## Commands
 
 - `cd server && go vet ./... && go test -race ./...`
+- `godot --headless --path app --import`, then `godot --headless --path app -s tests/check.gd` (Godot 4.7)
+- `godot --path app -s tools/bake.gd` rebuilds the models; it needs a display (`xvfb-run` will do)
 
 ## Rules
 
-- Game rules live in `server/internal/duel`, with no I/O.
+- Game rules live in `server/internal/duel`, with no I/O. `app/duel.gd` mirrors them for offline bot matches; change both.
 - The server is authoritative; clients send intents only.
-- Cosmetics are data (`config/cosmetics.json`) and never affect the rules.
+- Cosmetics are data (`config/cosmetics.json`) and never affect the rules. `app/cosmetics.json` is a copy; keep them equal.
 - Every duck model follows the sockets, materials and animation names in `docs/DESIGN.md`.
 - Record every task in `CHANGELOG.md` under *Unreleased*, in the same commit.

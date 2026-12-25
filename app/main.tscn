@@ -1,0 +1,252 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="main"]
+[ext_resource type="Script" path="res://pond.gd" id="pond"]
+[ext_resource type="Shader" path="res://shaders/water.gdshader" id="water"]
+[ext_resource type="PackedScene" path="res://models/garden.scn" id="garden"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_look"]
+sky_top_color = Color(1, 1, 1, 1)
+sky_horizon_color = Color(0.7, 0.88, 1, 1)
+ground_bottom_color = Color(0.36, 0.5, 0.24, 1)
+ground_horizon_color = Color(0.55, 0.75, 0.4, 1)
+sun_angle_max = 0.0
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_look")
+radiance_size = 2
+
+[sub_resource type="Environment" id="air"]
+background_mode = 1
+background_color = Color(0.56, 0.83, 0.42, 1)
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 0.17
+reflected_light_source = 2
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.66, 0.87, 0.52, 1)
+fog_density = 1.0
+fog_sky_affect = 0.0
+fog_depth_begin = 17.0
+fog_depth_end = 34.0
+
+[sub_resource type="ShaderMaterial" id="water_look"]
+shader = ExtResource("water")
+
+[sub_resource type="PlaneMesh" id="surface"]
+size = Vector2(7.94, 7.94)
+
+[sub_resource type="ButtonGroup" id="levels"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("main")
+
+[node name="Air" type="WorldEnvironment" parent="."]
+environment = SubResource("air")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-56.7, -56.3, 0)
+light_color = Color(1, 0.94, 0.82, 1)
+light_energy = 0.46
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 1.0
+shadow_blur = 1.5
+directional_shadow_mode = 0
+directional_shadow_max_distance = 26.0
+
+[node name="Camera" type="Camera3D" parent="."]
+fov = 42.0
+far = 60.0
+
+[node name="Garden" parent="." instance=ExtResource("garden")]
+
+[node name="Pond" type="Node3D" parent="."]
+script = ExtResource("pond")
+
+[node name="Water" type="MeshInstance3D" parent="Pond"]
+material_override = SubResource("water_look")
+cast_shadow = 0
+mesh = SubResource("surface")
+
+[node name="Panels" type="CanvasLayer" parent="."]
+
+[node name="Top" type="VBoxContainer" parent="Panels"]
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -183.0
+offset_top = 10.0
+offset_right = 183.0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="Panels/Top"]
+theme_type_variation = &"Heavy"
+horizontal_alignment = 1
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.173, 0.42, 0.165, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 32
+text = "Noob Ducky"
+
+[node name="Card" type="PanelContainer" parent="Panels/Top"]
+theme_type_variation = &"Card"
+
+[node name="Row" type="HBoxContainer" parent="Panels/Top/Card"]
+
+[node name="Me" type="PanelContainer" parent="Panels/Top/Card/Row"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_type_variation = &"Seat"
+
+[node name="Box" type="VBoxContainer" parent="Panels/Top/Card/Row/Me"]
+theme_override_constants/separation = -10
+
+[node name="Name" type="Label" parent="Panels/Top/Card/Row/Me/Box"]
+horizontal_alignment = 0
+theme_override_font_sizes/font_size = 17
+text = "Sen"
+
+[node name="Moves" type="Label" parent="Panels/Top/Card/Row/Me/Box"]
+horizontal_alignment = 0
+theme_override_font_sizes/font_size = 14
+text = ""
+
+[node name="Score" type="Label" parent="Panels/Top/Card/Row"]
+unique_name_in_owner = true
+theme_type_variation = &"Heavy"
+custom_minimum_size = Vector2(84, 0)
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 28
+text = "0 – 0"
+
+[node name="Rival" type="PanelContainer" parent="Panels/Top/Card/Row"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_type_variation = &"Seat"
+
+[node name="Box" type="VBoxContainer" parent="Panels/Top/Card/Row/Rival"]
+theme_override_constants/separation = -10
+
+[node name="Name" type="Label" parent="Panels/Top/Card/Row/Rival/Box"]
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 17
+text = "Bot"
+
+[node name="Moves" type="Label" parent="Panels/Top/Card/Row/Rival/Box"]
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 14
+text = ""
+
+[node name="Low" type="VBoxContainer" parent="Panels"]
+unique_name_in_owner = true
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -183.0
+offset_top = -12.0
+offset_right = 183.0
+offset_bottom = -12.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="Key" type="PanelContainer" parent="Panels/Low"]
+size_flags_horizontal = 4
+theme_type_variation = &"Key"
+
+[node name="Row" type="HBoxContainer" parent="Panels/Low/Key"]
+theme_override_constants/separation = 14
+
+[node name="Swim" type="Label" parent="Panels/Low/Key/Row"]
+theme_override_colors/font_color = Color(1.0, 1.0, 1.0, 1)
+theme_override_font_sizes/font_size = 15
+text = "○ Yüz: 1 kare"
+
+[node name="Fly" type="Label" parent="Panels/Low/Key/Row"]
+theme_override_colors/font_color = Color(1.0, 0.824, 0.122, 1)
+theme_override_font_sizes/font_size = 15
+text = "○ Uç: düz 3 kare"
+
+[node name="Hit" type="Label" parent="Panels/Low/Key/Row"]
+theme_override_colors/font_color = Color(1.0, 0.42, 0.38, 1)
+theme_override_font_sizes/font_size = 15
+text = "○ CUP!"
+
+[node name="Card" type="PanelContainer" parent="Panels/Low"]
+theme_type_variation = &"Card"
+
+[node name="Message" type="Label" parent="Panels/Low/Card"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 17
+text = ""
+
+[node name="Next" type="Button" parent="Panels/Low"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 50)
+text = "Sonraki raunt"
+
+[node name="Picker" type="PanelContainer" parent="Panels/Low"]
+theme_type_variation = &"Dark"
+
+[node name="Levels" type="HBoxContainer" parent="Panels/Low/Picker"]
+unique_name_in_owner = true
+theme_override_constants/separation = 4
+
+[node name="Easy" type="Button" parent="Panels/Low/Picker/Levels"]
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Tab"
+toggle_mode = true
+button_group = SubResource("levels")
+text = "Kolay"
+
+[node name="Medium" type="Button" parent="Panels/Low/Picker/Levels"]
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Tab"
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("levels")
+text = "Orta"
+
+[node name="Hard" type="Button" parent="Panels/Low/Picker/Levels"]
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"Tab"
+toggle_mode = true
+button_group = SubResource("levels")
+text = "Zor"
+
+[node name="Cup" type="Label" parent="Panels"]
+unique_name_in_owner = true
+theme_type_variation = &"Heavy"
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 130.0
+offset_bottom = 270.0
+mouse_filter = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1, 0.808, 0.18, 1)
+theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.85, 0.51, 0, 1)
+theme_override_constants/outline_size = 14
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 14
+theme_override_font_sizes/font_size = 96
+text = "CUP!"
