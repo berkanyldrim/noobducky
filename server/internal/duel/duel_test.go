@@ -75,62 +75,95 @@ func TestBotLevels(t *testing.T) {
 	}
 }
 
-func TestKing(t *testing.T) {
-	start := State{Pos: [2]int{14, 21}, King: King{At: 8, Target: 26, Wait: 2}}
-	s := start
-	if slices.Contains(s.Moves(0), 8) {
-		t.Error("a chicken may land on the king")
-	}
-	s.Play(13)
-	if s.King.At != 8 || s.King.Wait != 1 || s.Blocked[8] {
-		t.Fatalf("the king did not wait for the second chicken: %+v", s.King)
-	}
-	s.Play(22)
-	if s.King != (King{At: 26}) || !s.Blocked[8] || s.Reason != "" || s.Turn != 0 {
-		t.Fatalf("the king did not jump: %+v", s)
-	}
-	for _, c := range []struct{ a, b, winner int }{{13, 26, 0}, {26, 0, 1}} { // the chicken on the target loses, whoever moved last
-		s = start
-		s.Pos[0], s.Pos[1] = 20, 27
-		if s.Play(c.a) != nil {
-			t.Fatal("illegal", c)
+func TestBossStrikes(t *testing.T) {
+	bits := func(cells ...int) (m uint64) {
+		for _, c := range cells {
+			m |= 1 << c
 		}
-		if c.b == 0 {
-			c.b = 28
+		return m
+	}
+	// a on 14 and b on 21 move to the given tiles; then the boss strikes.
+	for _, c := range []struct {
+		name   string
+		boss   Boss
+		a, b   int
+		winner int // -1: nobody is caught
+		at     int
+		broken uint64
+	}{
+		{"frog misses", Boss{Frog, 8, 26, bits(26), 2}, 13, 22, -1, 26, bits(8)},
+		{"frog", Boss{Frog, 8, 26, bits(26), 2}, 13, 26, 0, 26, bits(8)},
+		{"bull breaks nothing", Boss{Bull, 24, 29, bits(25, 26, 27, 28, 29), 2}, 13, 22, -1, 29, 0},
+		{"bull catches who moved first", Boss{Bull, 12, 17, bits(13, 14, 15, 16, 17), 2}, 13, 22, 1, 17, 0},
+		{"bull catches both", Boss{Bull, 12, 17, bits(13, 14, 15, 16, 17), 2}, 13, 15, 0, 17, 0},
+		{"mole, next to it", Boss{Mole, 4, 28, bits(22, 27, 28, 29, 34), 2}, 13, 22, 0, 28, bits(4)},
+		{"crow", Boss{Crow, 0, 0, bits(13, 25, 33), 2}, 13, 22, 1, 0, bits(13, 25, 33)},
+		{"crow misses", Boss{Crow, 0, 0, bits(9, 25, 33), 2}, 13, 22, -1, 0, bits(9, 25, 33)},
+	} {
+		s := State{Pos: [2]int{14, 21}, Boss: c.boss}
+		if at := c.boss.At; at != 0 && slices.Contains(append(s.Moves(0), s.Moves(1)...), at) {
+			t.Errorf("%s: a chicken may land on the boss", c.name)
 		}
-		if s.Play(c.b) != nil || s.Reason != Boss || s.Winner != c.winner {
-			t.Errorf("%v: %+v", c, s)
+		if err := s.Play(c.a); err != nil || s.Boss.Wait != 1 || s.Broken != 0 || s.Reason != "" {
+			t.Fatalf("%s did not wait for the second chicken: %v %+v", c.name, err, s)
+		}
+		if err := s.Play(c.b); err != nil {
+			t.Fatal(c.name, err)
+		}
+		if (s.Reason == Caught) != (c.winner >= 0) || s.Reason == Caught && s.Winner != c.winner || s.Boss != (Boss{Kind: c.boss.Kind, At: c.at}) || s.Broken != c.broken {
+			t.Errorf("%s: %+v", c.name, s)
+		}
+		for cell := range Cells {
+			if c.broken>>cell&1 == 1 && !s.Blocked[cell] {
+				t.Errorf("%s: %d is broken and can be used", c.name, cell)
+			}
 		}
 	}
 }
 
-// The king must not decide who wins before the round starts.
-func TestKingIsFair(t *testing.T) {
-	const games = 600
-	r, first, moves, by := rng(3), 0, 0, map[Reason]int{}
-	for range games {
-		s := New(r, 0)
-		s.Crown(r)
-		if s.King.At == 0 || s.King.Target == 0 {
-			t.Fatal("no king")
-		}
-		for s.Reason == "" {
-			if err := s.Play(Choose(s, Medium, r)); err != nil {
-				t.Fatal(err)
+func TestBullLane(t *testing.T) {
+	s := State{Pos: [2]int{15, 29}, Boss: Boss{Kind: Bull, At: 12}}
+	s.Blocked[17], s.Blocked[14] = true, true // eggs: it runs past the first and stops before the second
+	for _, a := range s.aims() {
+		if a.goal/Size == 2 {
+			if a.goal != 16 || a.danger != 1<<13|1<<15|1<<16 {
+				t.Errorf("%+v", a)
 			}
-			s.Aim(r)
-			moves++
-			if s.Reason == "" && slices.Contains(s.Pos[:], s.King.At) {
-				t.Fatal("the king shares a tile with a chicken")
-			}
-		}
-		by[s.Reason]++
-		if s.Winner == 0 {
-			first++
+			return
 		}
 	}
-	t.Logf("first won %d%%, %d moves a round, %v", first*100/games, moves/games, by)
-	if first < games*40/100 || first > games*60/100 {
-		t.Errorf("who starts wins %d of %d", first, games)
+	t.Errorf("no lane along the row: %+v", s.aims())
+}
+
+// A boss must not decide who wins before the round starts, and the rounds must end.
+func TestBossesAreFair(t *testing.T) {
+	const games = 600
+	for _, k := range Bosses {
+		r, first, moves, by := rng(3), 0, 0, map[Reason]int{}
+		for range games {
+			s := New(r, 0)
+			s.Enter(k, r)
+			if s.Boss.Kind != k || s.Boss.Danger == 0 {
+				t.Fatal("no boss")
+			}
+			for s.Reason == "" {
+				if err := s.Play(Choose(s, Medium, r)); err != nil {
+					t.Fatal(err)
+				}
+				s.Aim(r)
+				moves++
+				if at := s.Boss.At; s.Reason == "" && at != 0 && (slices.Contains(s.Pos[:], at) || s.Blocked[at]) {
+					t.Fatalf("%s shares a tile", k)
+				}
+			}
+			by[s.Reason]++
+			if s.Winner == 0 {
+				first++
+			}
+		}
+		t.Logf("%s: first won %d%%, %d moves a round, %v", k, first*100/games, moves/games, by)
+		if first < games*40/100 || first > games*60/100 {
+			t.Errorf("%s: who starts wins %d of %d", k, first, games)
+		}
 	}
 }

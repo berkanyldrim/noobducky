@@ -32,7 +32,8 @@ var _alike := false ## the two chickens have one colour
 var _party := 0 ## the round whose end is celebrated
 
 @onready var board: Board = $Board
-@onready var king: King = $King
+@onready var boss: Boss = $Boss
+var _boss := randi() % Duel.BOSSES.size() ## the last one the bot matches had
 @onready var stage: Stage = $Stage
 @onready var camera: Camera3D = $Camera
 @onready var top: Control = %Top
@@ -92,7 +93,7 @@ func wear(loadout: Dictionary) -> void:
 		Look.paint(Look.of(loadout))
 		Look.dress(self)
 		_you.font = top.get_theme_default_font()
-		king.use_font(_you.font)
+		boss.use_font(_you.font)
 		stage.use_font(_you.font)
 		menu.build_home()
 
@@ -104,7 +105,7 @@ func show_menu() -> void:
 	duel = Duel.new()
 	board.reset(duel)
 	board.mark(0, 0, [])
-	king.follow(duel)
+	boss.follow(duel)
 	wear(Online.profile.loadout)
 	chickens[0].stand(Board.at(MENU_CELL))
 	chickens[0].facing = 0
@@ -164,7 +165,8 @@ func start_round() -> void:
 		score = [0, 0]
 	var next := Duel.new(first)
 	first = 1 - first
-	next.crown()
+	_boss = (_boss + 1) % Duel.BOSSES.size()
+	next.enter(Duel.BOSSES[_boss])
 	place(next)
 	next_turn()
 
@@ -173,7 +175,7 @@ func place(there: Duel) -> void:
 	clear_round()
 	duel = there
 	board.reset(duel)
-	king.follow(duel)
+	boss.follow(duel)
 	for i in 2:
 		chickens[i].stand(Board.at(duel.pos[i]))
 	face_off()
@@ -299,12 +301,13 @@ func follow() -> void:
 	elif last and not duel.reason and duel.turn == seat(last.seat) and duel.pos[duel.turn] == int(last.from) and duel.moves(duel.turn).has(int(last.to)):
 		play(int(last.to))
 		return
-	elif s.round and (duel.pos != there.pos or duel.blocked != there.blocked or duel.king != there.king):
+	elif s.round and (duel.pos != there.pos or duel.blocked != there.blocked or duel.boss_at != there.boss_at):
 		place(there)
-	elif duel.target != there.target: # the king has chosen
-		duel.target = there.target
-		duel.king_wait = there.king_wait
-		king.aim(duel)
+	elif duel.danger != there.danger: # the boss has chosen
+		duel.goal = there.goal
+		duel.danger = there.danger
+		duel.boss_wait = there.boss_wait
+		boss.aim(duel)
 	score.assign(in_seats(s.score))
 	if s.get("result") and not duel.reason:
 		duel.reason = s.result.reason
@@ -354,7 +357,8 @@ func play(to: int) -> void:
 	var id := game
 	var me := duel.turn
 	var from := duel.pos[me]
-	var throne := duel.king
+	var lair := duel.boss_at
+	var aimed := duel.danger
 	if busy or not duel.play(to):
 		return
 	busy = true
@@ -386,41 +390,55 @@ func play(to: int) -> void:
 			return
 	elif not await wait(.3, id):
 		return
-	if duel.king == throne:
-		king.aim(duel)
-	elif not await king_jumps(throne, id):
+	if duel.danger == aimed:
+		boss.aim(duel)
+	elif not await boss_strikes(lair, Duel.cells(aimed), id):
 		return
 	busy = false
 	if duel.reason:
 		if mode == "bot":
-			score[me] += 1
+			score[duel.winner] += 1
 		pose_end()
 	else:
 		face_off()
 		if mode == "bot": # online the server aims
 			duel.aim()
-			king.aim(duel)
+			boss.aim(duel)
 	next_turn()
 	if online():
 		follow()
 
 
-## The king breaks its tile, and throws off whoever stands where it lands.
-func king_jumps(from: int, id: int) -> bool:
-	var a := Board.at(from)
-	var b := Board.at(duel.king)
-	king.aim(duel) # takes the old marks away
-	king.jump(b)
-	board.push(from, -2)
-	board.drop(from)
-	board.shock(a, .9)
-	if not await wait(King.JUMP, id):
+## The boss strikes `cells`: tiles break, and whoever it catches is thrown off.
+func boss_strikes(from: int, cells: PackedInt32Array, id: int) -> bool:
+	var a := Boss.home(from)
+	var b := Boss.home(duel.boss_at)
+	var hurt: Chicken = chickens[1 - duel.winner] if duel.reason == "boss" else null
+	var where := Board.at(duel.pos[1 - duel.winner]) if hurt else b
+	boss.aim(duel) # takes the old marks away
+	boss.strike(b, cells)
+	if duel.boss in ["frog", "mole"]:
+		board.push(from, -2)
+		board.drop(from)
+	if from:
+		board.dust(a)
+		board.shock(a, .9)
+	if hurt and cells.has(duel.pos[duel.winner]): # both are in its way, but the winner jumps clear
+		var lucky := duel.pos[duel.winner]
+		chickens[duel.winner].act("fly")
+		chickens[duel.winner].travel(Board.at(lucky), .1, Boss.TIME, 1.4, .75 if lucky == duel.boss_at else 0.0)
+	# The bull reaches the loser before the end of its run.
+	if not await wait(Boss.TIME * (a.distance_to(where) / a.distance_to(b) if hurt and duel.boss == "bull" else 1.0), id):
 		return false
-	board.push(duel.king, -3)
-	board.shock(b, 1.2)
-	board.dust(b)
-	if duel.reason == "boss":
-		return await knock_off(chickens[1 - duel.winner], b, b - a, id)
+	for cell in cells if duel.boss == "crow" else PackedInt32Array([duel.boss_at]):
+		board.push(cell, -3)
+		board.shock(Board.at(cell), 1.2)
+		if duel.boss != "crow":
+			board.dust(Board.at(cell))
+		elif not hurt or cell != duel.pos[duel.winner]:
+			board.drop(cell)
+	if hurt:
+		return await knock_off(hurt, where, where - a, id)
 	return await wait(.25, id)
 
 
@@ -469,6 +487,9 @@ func pose_end() -> void:
 	chickens[duel.winner].act("win")
 	if not duel.reason in ["hit", "boss"]:
 		chickens[1 - duel.winner].act("sad")
+		# After the last round the egg waits for the stage.
+		if not (latest.phase == "finished" if online() else score.max() == WINS):
+			chickens[1 - duel.winner].egg(.4)
 
 
 ## A won match ends on the stage, a moment after its last move.
@@ -504,7 +525,7 @@ func set_stage(on: bool) -> void:
 	low.get_node("Key").visible = not on
 	%Picker.visible = mode == "bot" and not on
 	if on:
-		king.hide()
+		boss.hide()
 	elif stage.visible:
 		stage.close()
 		fit()
@@ -518,6 +539,8 @@ func show_state() -> void:
 	board.mark(duel.pos[0], duel.pos[1], mine)
 	%Score.text = "%d – %d" % score
 	%Title.text = "Raunt %d" % maxi(1, shown_round if online() else score[0] + score[1] + int(not over))
+	if duel.boss:
+		%Title.text += ": " + Boss.WORDS[duel.boss].name
 	for i in 2:
 		var panel: PanelContainer = [%Me, %Rival][i]
 		Look.light_up(panel, not duel.reason and duel.turn == i)
@@ -532,9 +555,9 @@ func show_state() -> void:
 	if over:
 		%Message.text = ending()
 	elif my_turn():
-		%Message.text = "Rakibe dokun: GÜM!" if mine.has(duel.pos[1]) else "Mor halkadan uzak dur, kral oraya atlayacak" if duel.target else "Sıra sende: bir halkaya dokun"
+		%Message.text = "Rakibe dokun: GÜM!" if mine.has(duel.pos[1]) else Boss.WORDS[duel.boss].warn if duel.danger else "Sıra sende: bir halkaya dokun"
 	elif duel.reason:
-		%Message.text = "GÜM!" if duel.reason == "hit" else "Kral geliyor!" if duel.reason == "boss" else ""
+		%Message.text = "GÜM!" if duel.reason == "hit" else Boss.WORDS[duel.boss].now if duel.reason == "boss" else ""
 	elif duel.turn == 1:
 		%Message.text = "%s düşünüyor…" % names[1]
 
@@ -548,7 +571,7 @@ func ending() -> String:
 		"stuck":
 			why = "Rakibinin gidecek karesi kalmadı." if won else "Gidecek karen kalmadı."
 		"boss":
-			why = "Kral rakibinin üstüne atladı." if won else "Kral senin üstüne atladı."
+			why = Boss.WORDS[duel.boss]["won" if won else "lost"]
 		"forfeit":
 			why = "Rakibin maçı bıraktı." if won else "Üç kez süren doldu."
 	var text := "%s %s %s" % [why, "Maçı" if score.max() == WINS else "Raundu", "kazandın!" if won else "kaybettin."]
@@ -630,6 +653,7 @@ func keep_up(dt: float) -> void:
 		match _slow:
 			1:
 				$Air.environment.glow_enabled = false
+				$Air.environment.adjustment_enabled = true # keeps the pass that glow used; the picture is too bright without it
 				$Shafts.hide()
 				$Motes.hide()
 			2:

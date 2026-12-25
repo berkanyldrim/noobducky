@@ -15,19 +15,36 @@ Oynanabilir web denemesi: `prototype/index.html` (görünüm ve his için refera
 
 Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar ortalama 25 hamle sürdü, üçte biri çarpmayla bitti. Satrançtaki L hamlesinde ise çarpma hakkı hep tek oyuncuda kalıyordu.
 
-### Boss: Kurbağa Kral
+### Boss'lar
 
-İki oyuncu oynarken tahtada bir de kral vardır ve ikisinin de işini zorlaştırır. Bot, arkadaş ve online maçlarda çıkar; **dereceli maçta yoktur**.
+İki oyuncu oynarken tahtada bir de boss vardır ve ikisinin de işini zorlaştırır. Bot, arkadaş ve online maçlarda çıkar; **dereceli maçta yoktur**. Bir maçın rauntlarında sırayla başka bir boss gelir.
 
-- Rauntta iki oyuncunun da hemen ulaşamayacağı bir karede başlar ve onlar gibi hareket eder.
-- Atlayacağı kareyi önceden gösterir: mor halka ve üstünde kaç hamle kaldığı. İki oyuncu birer hamle yaptıktan sonra atlar, ardından yeni hedefini seçer.
-- Atladığı karede duran oyuncu raundu kaybeder. Kralın üstüne konulamaz. Onun kalktığı kare kırılıp düşer, tahta daha çabuk küçülür.
-- Hedefini rastgele seçer, ama elinden geldiğince oyunculardan birinin gidebileceği bir kareyi. Oyuncuların durduğu kareyi seçmez.
-- Orta botların 600 rauntunda ilk başlayan %50 kazandı, rauntlar ortalama 16 hamle sürdü, sekizde birini kral bitirdi (`TestKingIsFair`).
+| Boss | Görünüşü | Ne yapar | Tahtaya etkisi |
+|---|---|---|---|
+| Kurbağa Kral (`frog`) | Mor, taçlı, asık suratlı kurbağa | Tavuk gibi 1 kare yürür ya da düz 3 kare uçar, bir kareye atlar | Kalktığı kare kırılır |
+| Kızgın Boğa (`bull`) | Kızıl kahve, beyaz boynuzlu, altın burun halkalı | Durduğu satır ya da sütunda bir yöne sonuna kadar koşar; yoldaki her kare tehlikelidir | Hiçbir şey kırmaz |
+| Köstebek (`mole`) | Sarı baretli, pembe pençeli, toprak yığınında | Toprağa girer, boş bir kareden çıkar; o kare ve dört yanı tehlikelidir | Girdiği yer çukur olur |
+| Kara Karga (`crow`) | Lacivert, kırmızı atkılı, tahtanın arka kenarında durur | Tahtada yer tutmaz, iki kareye taş düşürür | Taş düşen iki kare kırılır |
+
+- Hepsi vuracağı kareleri önceden **mor halkalarla** gösterir, üstlerinde kalan hamle sayısı yazar. İki tavuk da birer hamle yapınca vurur ve yeni hedefini seçer; seçebiliyorsa bir tavuğun gidebileceği yeri seçer.
+- Mor karede duran raundu kaybeder. İkisi birden yakalanırsa son oynayan kaybeder, çünkü tehlikeyi en son o gördü. Boss'un üstüne konulamaz.
+- Rakibin üstüne konmak boss'tan önce sayılır: hamle raundu bitirirse boss vurmaz.
+- Orta botların boss başına 600 rauntunda (`TestBossesAreFair`; ilk başlayanın payı %40 ile %60 arasında kalmak zorundadır):
+
+| Boss | İlk başlayan kazandı | Ortalama hamle | Boss'un bitirdiği raunt |
+|---|---|---|---|
+| Kurbağa Kral | %48 | 16 | %13 |
+| Kızgın Boğa | %55 | 18 | %42 |
+| Köstebek | %52 | 14 | %40 |
+| Kara Karga | %55 | 12 | %56 |
+
+Karga üç taş atınca ilk başlayan %61 kazanıyordu, bu yüzden iki taş atar.
 
 ### Kazanma sahnesi
 
 Maç bitince tahta kapanır, kutlama alanı açılır: kazanan yüksek kürsüde, üstünde taç, arkasında ışık ve konfeti; kaybeden alçak kürsüdedir (`app/stage.gd`). Telefon az hareket istiyorsa konfeti yağmaz.
+
+Kaybeden tavuğun kafasına bir yumurta düşer ve kırılır; şapkası varsa önce o uçar (`Chicken.egg`, `models/splat.scn`). Son raunt dışında hamlesi kalmadığı için kaybeden tavuğun başına da tahtada aynı şey gelir.
 
 ## Değişebilen tavuk ve kozmetikler
 
@@ -80,7 +97,7 @@ Uygulama Compatibility (OpenGL) ile çizer. [Godot'nun listesine](https://github
 | Subsurface scattering | Yerine `backlight` ve kenar ışığı: yaprak, tüy, kumaş |
 | Planar reflection, water caustics | Su kalkınca ikisi de kaldırıldı |
 | Volumetric fog | Yerine saydam ışık huzmeleri (`shafts.gdshader`) ve uzaklık sisi |
-| Emissive bloom | `Environment` parlaması; 1'den parlak renkler parlar: hamle halkaları, kralın hedefi, fenerler |
+| Emissive bloom | `Environment` parlaması; 1'den parlak renkler parlar: hamle halkaları, boss'un vuracağı kareler, fenerler |
 
 120 karenin ortalaması saniyede 40 karenin altında kalırsa `main.gd` sırayla parlamayla huzmeleri ve çözünürlüğü azaltır.
 
@@ -144,7 +161,7 @@ Sunucuda (`internal/store/wallet.go`):
 - Kurallar `internal/duel` içinde, dış dünyaya dokunmaz.
 - Odalar ve süreler `internal/match`, HTTP `internal/api`.
 - Son sözü sunucu söyler; uygulama yalnızca niyet gönderir (`seq` + hedef kare).
-- Maç bilgisindeki `boss` kralın yerini (`at`), hedefini (`target`, 0 ise yok) ve kaç hamle sonra atlayacağını (`wait`) söyler. Kralın atlayışı izlenirken hamle süresi işlemez.
+- Maç bilgisindeki `boss` hangi boss olduğunu (`kind`), yerini (`at`, tahtada değilse 0), vuruştan sonra duracağı yeri (`goal`), vuracağı kareleri (`danger`, boşsa daha seçmedi), kaç hamle sonra vuracağını (`wait`) ve boss'ların kırdığı kareleri (`broken`) söyler. Vuruş izlenirken hamle süresi işlemez.
 
 | Çağrı | İş |
 |---|---|

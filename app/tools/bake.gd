@@ -26,9 +26,13 @@ func _init() -> void:
 	bake_stars()
 	bake_board()
 	bake_egg()
+	bake_splat()
 	bake_garden()
 	bake_shafts()
-	bake_king()
+	bake_frog()
+	bake_bull()
+	bake_mole()
+	bake_crow()
 	bake_stage()
 	quit()
 
@@ -492,13 +496,13 @@ func add_spin(root: Node3D, path: String, time: float) -> void:
 # ---- effects ----
 
 func bake_dust() -> void:
-	bits("cosmetics/splash/dust", 40, .13, 2.2, 4.4, 50)
-	bits("models/dust", 9, .07, .7, 1.4, 80)
+	save_scene(bits("dust", 40, .13, 2.2, 4.4, 50), "cosmetics/splash/dust")
+	save_scene(bits("dust", 9, .07, .7, 1.4, 80), "models/dust")
 
 
-func bits(path: String, amount: int, size: float, slow: float, fast: float, spread: float) -> void:
+func bits(called: String, amount: int, size: float, slow: float, fast: float, spread: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
-	p.name = path.get_file()
+	p.name = called
 	var puff := sphere(size, 10, 6)
 	puff.material = mat("ffffff", 1)
 	puff.material.vertex_color_use_as_albedo = true
@@ -524,7 +528,7 @@ func bits(path: String, amount: int, size: float, slow: float, fast: float, spre
 	shrink.add_point(Vector2(.25, 1))
 	shrink.add_point(Vector2(1, 0))
 	p.scale_amount_curve = shrink
-	save_scene(p, path)
+	return p
 
 
 func bake_stars() -> void:
@@ -593,9 +597,56 @@ func bake_egg() -> void:
 		var a := TAU * i / 16
 		wisps.append(place(Vector3(cos(a) * .235, .07, sin(a) * .235), Vector3(PI / 2 + randf_range(-.5, .5), -a + randf_range(-.7, .7), 0)))
 	add(root, merge(cylinder(.004, .009, .17, 5), wisps), straw)
-	var egg := blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.15 - .1 * clampf(p.y, -.05, .2), .2, .15 - .1 * clampf(p.y, -.05, .2))), 32)
-	add(root, egg, soft(mat("fff3dd", .35), "4a3626", .2), Vector3(0, .21, 0), Vector3.ONE, Vector3(.12, 0, .1))
+	add(root, egg_mesh(), soft(mat("fff3dd", .35), "4a3626", .2), Vector3(0, .21, 0), Vector3.ONE, Vector3(.12, 0, .1))
 	save_scene(root, "models/egg")
+
+
+func egg_mesh() -> ArrayMesh:
+	return blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.15 - .1 * clampf(p.y, -.05, .2), .2, .15 - .1 * clampf(p.y, -.05, .2))), 32)
+
+
+## An egg that breaks on a head: the whole one, what is left of it, and the shards.
+## It hangs on socket_hat, .24 above the middle of a head with a radius of .3.
+func bake_splat() -> void:
+	var root := group(null, "splat")
+	var shell := soft(mat("fff3dd", .35), "4a3626", .2)
+	shell.cull_mode = BaseMaterial3D.CULL_DISABLED
+	add(group(root, "egg"), egg_mesh(), shell, Vector3(0, .16, 0))
+	var white := mat("e9e2bd", .08) # darker than the feathers of a white chicken
+	white.albedo_color.a = .8
+	white.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var yolk := soft(mat("ffb400", .12), "6a3400", .3)
+	var mess := group(root, "mess")
+	var cap := sphere(.325, 40, 14)
+	cap.is_hemisphere = true
+	cap.height = .325
+	add(mess, cap, white, Vector3(0, -.075, 0), Vector3(1, .47, 1))
+	add(mess, ball, yolk, Vector3(.06, .06, .14), Vector3(.155, .085, .14), Vector3(.5, 0, -.2))
+	add(mess, ball, flat("ffffff"), Vector3(.045, .135, .175), Vector3(.022, .012, .014), Vector3(.5, 0, 0))
+	# Half of the shell sits there like a cap, with a broken edge.
+	var half := lathe([Vector2(.001, .17), Vector2(.05, .16), Vector2(.09, .13), Vector2(.12, .08), Vector2(.135, .02)], 24)
+	var hat := group(mess, "half", Vector3(-.08, .09, -.04))
+	hat.rotation = Vector3(-.15, 0, .35)
+	add(hat, half, shell)
+	var teeth := []
+	for i in 10:
+		var a := TAU * i / 10
+		teeth.append(place(Vector3(cos(a) * .131, .0, sin(a) * .131), Vector3(0, PI / 2 - a, PI), Vector3(1, 1 + .5 * (i % 3), 1)))
+	var tooth := PrismMesh.new()
+	tooth.size = Vector3(.083, .045, .008)
+	add(hat, merge(tooth, teeth), shell)
+	# Runs down the face; these grow from the top.
+	var drips := group(mess, "drips", Vector3(0, -.06, 0))
+	for d in [[.55, .17, white], [-.35, .12, white], [1.5, .2, white], [-1.35, .16, white], [2.7, .18, white], [.12, .1, yolk], [.8, .24, yolk], [-.75, .3, yolk]]:
+		var out := Vector3(sin(d[0]), 0, cos(d[0])) * .305
+		add(drips, ball, d[2], out + Vector3(0, -d[1] / 2, 0), Vector3(.045, d[1] * .7, .028), Vector3(0, d[0], 0))
+	var shards := bits("shards", 16, .05, 1.2, 2.4, 70)
+	var tones := Gradient.new()
+	tones.colors = [Color("fff3dd"), Color("ffc21a")]
+	shards.color_initial_ramp = tones
+	shards.position.y = .1
+	root.add_child(shards)
+	save_scene(root, "models/splat")
 
 
 # ---- the garden ----
@@ -658,9 +709,9 @@ func bake_shafts() -> void:
 	store(mesh, "models/shafts.res")
 
 
-# ---- the king, and where a match is celebrated ----
+# ---- the bosses, and where a match is celebrated ----
 
-func bake_king() -> void:
+func bake_frog() -> void:
 	var gold := mat("ffc02e", .28)
 	gold.metallic = .55
 	var crown := group(null, "crown")
@@ -684,7 +735,7 @@ func bake_king() -> void:
 	var body_mesh := blob(func(p: Vector3) -> float: return smin(smin(smin(
 		ell(p, Vector3(0, -.03, 0), Vector3(.4, .25, .34)), ell(p, Vector3(0, .1, .06), Vector3(.33, .2, .29)), .12),
 		ell(p, Vector3(-.19, .27, .08), Vector3(.12, .12, .11)), .07), ell(p, Vector3(.19, .27, .08), Vector3(.12, .12, .11)), .07))
-	var root := group(null, "king")
+	var root := group(null, "frog")
 	root.scale = Vector3.ONE * 1.1
 	var body := group(root, "body", Vector3(0, .27, 0))
 	add(body, body_mesh, skin)
@@ -706,7 +757,121 @@ func bake_king() -> void:
 	top.position = Vector3(0, .3, .0)
 	top.rotation.x = -.12
 	body.add_child(top)
-	save_scene(root, "models/king")
+	save_scene(root, "models/frog")
+
+
+## An angry eye under a slanted brow; `s` is its side.
+func glare(parent: Node3D, s: int, at: Vector3, size: float, lid: Material) -> void:
+	var eye := group(parent, "eye_l" if s < 0 else "eye_r", at)
+	eye.rotation.y = s * .25
+	eye.scale = Vector3.ONE * size
+	add(eye, ball, mat("fff6d8", .15), Vector3.ZERO, Vector3(.092, .092, .06))
+	add(eye, ball, mat("15191f", .1), Vector3(-s * .012, -.012, .045), Vector3(.045, .055, .025))
+	add(eye, ball, flat("ffffff"), Vector3(.012, .012, .067), Vector3.ONE * .013)
+	add(eye, ball, lid, Vector3(0, .062, .012), Vector3(.112, .052, .076), Vector3(.1, 0, s * .42))
+
+
+func bake_bull() -> void:
+	var skin := soft(textured(mat("a8442c", .5), Vector2(2, 2), "rock_n", .25), "3a0c06", .25)
+	var mane := soft(textured(mat("5b2418", .8), Vector2(3, 2), "feathers_n", .5), "200804", .2)
+	var pale := soft(mat("f3cfa6", .55), "4a2a14")
+	var horn := mat("fff3da", .35)
+	var dark := mat("2e1512", .5)
+	var gold := mat("ffc02e", .28)
+	gold.metallic = .55
+	var root := group(null, "bull")
+	root.scale = Vector3.ONE * 1.12
+	var body := group(root, "body")
+	add(body, blob(func(p: Vector3) -> float: return smin(ell(p, Vector3(0, 0, -.12), Vector3(.26, .23, .3)), ell(p, Vector3(0, .07, .08), Vector3(.3, .28, .25)), .12)), skin, Vector3(0, .36, 0))
+	add(body, blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.25, .2, .2)) + .012 * sin(p.x * 34) * cos(p.y * 30)), mane, Vector3(0, .6, .05))
+	var head := group(body, "head", Vector3(0, .53, .3))
+	add(head, blob(func(p: Vector3) -> float: return smin(ell(p, Vector3(0, .03, 0), Vector3(.22, .19, .19)), ell(p, Vector3(0, -.08, .08), Vector3(.18, .13, .16)), .08)), skin)
+	add(head, ball, pale, Vector3(0, -.1, .17), Vector3(.165, .115, .12))
+	add(head, torus(.05, .013, 24, 8), gold, Vector3(0, -.165, .28), Vector3.ONE, Vector3(PI / 2 - .2, 0, 0))
+	add(head, ball, mane, Vector3(0, .19, .06), Vector3(.11, .07, .1))
+	for s: int in [-1, 1]:
+		add(head, ball, dark, Vector3(s * .06, -.075, .278), Vector3(.026, .032, .02))
+		glare(head, s, Vector3(s * .1, .065, .165), .8, skin)
+		add(head, ball, skin, Vector3(s * .27, .04, -.02), Vector3(.09, .045, .05), Vector3(0, 0, s * -.3))
+		var bones := []
+		for i in 9: # a horn that bends up
+			var k := i / 8.0
+			bones.append(place(Vector3(s * (.17 + .17 * sin(k * 1.7)), .14 + .24 * k * k, .02 + .06 * k), Vector3.ZERO, Vector3.ONE * lerpf(1, .28, k)))
+		add(head, merge(sphere(.058, 14, 8), bones), horn)
+	for i in 4:
+		var limb := group(body, "limb%d" % i, Vector3(.17 * (1 if i % 2 else -1), .24, .14 if i < 2 else -.24))
+		add(limb, cylinder(.075, .062, .2, 14), skin, Vector3(0, -.1, 0))
+		add(limb, cylinder(.07, .078, .07, 14), dark, Vector3(0, -.205, 0))
+	add(body, cylinder(.014, .02, .3, 8), skin, Vector3(0, .42, -.46), Vector3.ONE, Vector3(-.5, 0, 0))
+	add(body, ball, mane, Vector3(0, .3, -.54), Vector3(.045, .08, .045))
+	save_scene(root, "models/bull")
+
+
+func bake_mole() -> void:
+	var fur := soft(textured(mat("6d5a66", .75), Vector2(4, 3), "feathers_n", .35), "241820", .35)
+	var pink := soft(mat("ff9fa8", .45), "5a1c20", .2)
+	var yellow := mat("ffc423", .35)
+	var root := group(null, "mole")
+	root.scale = Vector3.ONE * 1.12
+	var earth := []
+	for i in 14:
+		var a := TAU * i / 14
+		earth.append(place(Vector3(cos(a) * .31, .03, sin(a) * .31), Vector3(i, a, 0), Vector3.ONE * randf_range(.75, 1.15)))
+	add(root, merge(sphere(.1, 10, 6), earth), textured(mat("7a4a2a", 1), Vector2(2, 2), "rock_n", 1.2, "grain"))
+	var body := group(root, "body")
+	add(body, blob(func(p: Vector3) -> float: return smin(ell(p, Vector3(0, -.06, 0), Vector3(.29, .3, .26)), ell(p, Vector3(0, .15, .03), Vector3(.24, .22, .22)), .1)), fur, Vector3(0, .32, 0))
+	add(body, ball, soft(mat("d9c0b4", .8), "3a2a24"), Vector3(0, .24, .1), Vector3(.2, .2, .175))
+	add(body, blob(func(p: Vector3) -> float: return cone(p, Vector3(0, 0, -.02), Vector3(0, .015, .13), .12, .055), 28), fur, Vector3(0, .47, .2))
+	add(body, ball, pink, Vector3(0, .49, .385), Vector3(.062, .052, .045))
+	for s: int in [-1, 1]:
+		add(body, box(.042, .07, .02), mat("ffffff", .3), Vector3(s * .023, .375, .3), Vector3.ONE, Vector3(-.15, 0, 0))
+		glare(body, s, Vector3(s * .115, .57, .185), .62, fur)
+		var paw := group(body, "paw_l" if s < 0 else "paw_r", Vector3(s * .29, .27, .17))
+		paw.rotation = Vector3(.2, s * -.2, s * -.5)
+		add(paw, ball, pink, Vector3.ZERO, Vector3(.1, .085, .05))
+		for c in 3:
+			add(paw, cylinder(.006, .022, .1, 8), mat("fff3da", .35), Vector3((c - 1) * .055, .1, .01), Vector3.ONE, Vector3(.25, 0, (1 - c) * .3))
+	var dome := sphere(.235, 32, 12)
+	dome.is_hemisphere = true
+	dome.height = .235
+	var helmet := group(body, "helmet", Vector3(0, .645, -.03))
+	helmet.rotation.x = -.24
+	add(helmet, dome, yellow, Vector3.ZERO, Vector3(1, .85, 1))
+	add(helmet, cylinder(.275, .275, .025, 36), yellow, Vector3(0, .0, .02))
+	add(helmet, cylinder(.062, .055, .05, 20), mat("59616e", .4), Vector3(0, .115, .215), Vector3.ONE, Vector3(PI / 2 - .35, 0, 0))
+	add(helmet, ball, flat("fffbd0"), Vector3(0, .123, .24), Vector3(.05, .05, .02), Vector3(-.35, 0, 0))
+	save_scene(root, "models/mole")
+
+
+func bake_crow() -> void:
+	var coat := soft(textured(mat("353b63", .45), Vector2(3, 2), "feathers_n", .5), "0c1030", .45)
+	var wing_mat := soft(textured(mat("262b4b", .45), Vector2(1, 1), "feathers_n", .7), "0c1030", .4)
+	var beak := soft(mat("ffb21f", .35), "4a2202", .15)
+	var red := soft(mat("e8413b", .8), "4a0a08", .2)
+	var root := group(null, "crow")
+	root.scale = Vector3.ONE * 1.5
+	var body := group(root, "body")
+	add(body, blob(func(p: Vector3) -> float: return smin(ell(p, Vector3(0, 0, 0), Vector3(.22, .24, .23)), cone(p, Vector3(0, -.02, -.1), Vector3(0, -.08, -.4), .13, .06), .1)), coat, Vector3(0, .3, 0))
+	add(body, torus(.165, .045), red, Vector3(0, .47, .03), Vector3.ONE, Vector3(.15, 0, 0))
+	add(body, ball, red, Vector3(.0, .4, .2), Vector3(.075, .085, .03), Vector3(-.2, 0, 0))
+	var head := group(body, "head", Vector3(0, .62, .06))
+	add(head, blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.21, .2, .2))), coat)
+	add(head, blob(func(p: Vector3) -> float: return cone(p, Vector3(0, 0, -.02), Vector3(0, -.05, .2), .075, .014), 28), beak, Vector3(0, -.03, .2))
+	for i in 3:
+		add(head, ball, wing_mat, Vector3((i - 1) * .04, .21, -.04), Vector3(.022, .085, .03), Vector3(-.5, 0, (1 - i) * .45))
+	for i: int in 2:
+		var s := i * 2 - 1
+		glare(head, s, Vector3(s * .095, .05, .145), .78, wing_mat)
+		var limb := group(body, "limb%d" % (1 - i), Vector3(s * .19, .4, 0))
+		add(limb, blob(func(p: Vector3) -> float: return smin(ell(p, Vector3(0, -.1, -.03), Vector3(.045, .17, .15)), cone(p, Vector3(0, -.14, -.08), Vector3(0, -.24, -.26), .06, .03), .08), 32), wing_mat, Vector3(s * .02, 0, 0), Vector3.ONE, Vector3(0, 0, s * .18))
+		add(body, cylinder(.015, .015, .12, 8), beak, Vector3(s * .08, .05, .02))
+		for t in [-.5, 0, .5]:
+			add(body, cylinder(.01, .017, .1, 8), beak, Vector3(s * .08 + sin(t) * .045, .012, .02 + cos(t) * .045), Vector3.ONE, Vector3(PI / 2, t, 0))
+	save_scene(root, "models/crow")
+
+	root = group(null, "stone")
+	add(root, blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.3, .25, .27)) + .02 * sin(p.x * 13) * cos(p.z * 11), 24), textured(mat("8f99a8", .8), Vector2(2, 1), "rock_n", 1.1, "grain"))
+	save_scene(root, "models/stone")
 
 
 func bake_stage() -> void:

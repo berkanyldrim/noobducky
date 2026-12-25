@@ -12,8 +12,7 @@
 [ext_resource type="PackedScene" path="res://talk.tscn" id="talk"]
 [ext_resource type="PackedScene" path="res://models/garden.scn" id="garden"]
 [ext_resource type="ArrayMesh" path="res://models/shafts.res" id="shafts"]
-[ext_resource type="Script" path="res://king.gd" id="king"]
-[ext_resource type="PackedScene" path="res://models/king.scn" id="king_model"]
+[ext_resource type="Script" path="res://boss.gd" id="boss"]
 [ext_resource type="Script" path="res://stage.gd" id="stage"]
 [ext_resource type="PackedScene" path="res://models/stage.scn" id="stage_model"]
 
@@ -116,10 +115,8 @@ script = ExtResource("board")
 
 [node name="Frame" parent="Board" instance=ExtResource("frame")]
 
-[node name="King" type="Node3D" parent="."]
-script = ExtResource("king")
-
-[node name="Model" parent="King" instance=ExtResource("king_model")]
+[node name="Boss" type="Node3D" parent="."]
+script = ExtResource("boss")
 
 [node name="Stage" type="Node3D" parent="."]
 script = ExtResource("stage")

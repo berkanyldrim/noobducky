@@ -13,7 +13,7 @@ func check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	rules()
-	king()
+	bosses()
 	bots()
 	looks()
 	themes()
@@ -69,36 +69,43 @@ func rules() -> void:
 	finished += 1
 
 
-## The same cases as TestKing on the server.
-func king() -> void:
-	var start := func(a: int, b: int) -> Duel:
-		return Duel.from_server([0, 5, 30, 35], [a, b] as Array[int], 0, {"at": 8.0, "target": 26.0, "wait": 2.0})
-	var d: Duel = start.call(14, 21)
-	check(not d.moves(0).has(8), "nobody lands on the king")
-	check(d.play(13) and d.king == 8 and not d.is_blocked(8), "the king waits for the second chicken")
-	check(d.play(22) and d.king == 26 and d.target == 0 and d.is_blocked(8) and not d.reason and d.turn == 0, "then it jumps")
-	d.aim()
-	check(Duel.reach[26].has(d.target) and not d.pos.has(d.target) and d.king_wait == 2, "and aims again")
-	d = start.call(20, 27)
-	check(d.play(13) and d.play(26) and d.reason == "boss" and d.winner == 0, "whoever stands on its target loses")
-	d = start.call(20, 27)
-	check(d.play(26) and d.play(28) and d.reason == "boss" and d.winner == 1, "also the one who moved first")
+## The same cases as TestBossStrikes on the server.
+func bosses() -> void:
+	for c in [ # kind, at, goal, danger, a goes, b goes, winner, broken
+		["frog", 8, 26, [26], 13, 22, -1, [8]],
+		["frog", 8, 26, [26], 13, 26, 0, [8]],
+		["bull", 24, 29, [25, 26, 27, 28, 29], 13, 22, -1, []],
+		["bull", 12, 17, [13, 14, 15, 16, 17], 13, 22, 1, []],
+		["bull", 12, 17, [13, 14, 15, 16, 17], 13, 15, 0, []],
+		["mole", 4, 28, [22, 27, 28, 29, 34], 13, 22, 0, [4]],
+		["crow", 0, 0, [13, 25, 33], 13, 22, 1, [13, 25, 33]],
+		["crow", 0, 0, [9, 25, 33], 13, 22, -1, [9, 25, 33]],
+	]:
+		var d := Duel.from_server([0, 5, 30, 35], [14, 21] as Array[int], 0, {"kind": c[0], "at": float(c[1]), "goal": float(c[2]), "danger": c[3], "wait": 2.0})
+		check(not c[1] or not d.moves(0).has(c[1]) and not d.moves(1).has(c[1]), "nobody lands on the boss")
+		check(d.play(c[4]) and not d.broken and d.boss_wait == 1 and not d.reason, "%s waits for the second chicken" % [c])
+		check(d.play(c[5]) and d.winner == c[6] and (d.reason == "boss") == (c[6] >= 0), "%s: winner %d" % [c, d.winner])
+		check(d.boss_at == c[2] and not d.danger and Array(Duel.cells(d.broken)) == c[7] and d.blocked & d.broken == d.broken, "%s: ends well" % [c])
+	var run := Duel.from_server([0, 5, 30, 35, 14, 17], [15, 29] as Array[int], 0, {"kind": "bull", "at": 12.0})
+	check(run._aims().any(func(a: Array) -> bool: return a[0] == 16 and a[1] == 1 << 13 | 1 << 15 | 1 << 16), "the bull runs past an egg")
 	var lost := 0
-	for i in 200: # the medium bot sees the king coming
-		d = Duel.new(i % 2)
-		d.crown()
-		check(d.king and d.target, "a round has a king")
+	for i in 200: # the medium bot sees the boss coming
+		var d := Duel.new(i % 2)
+		d.enter(Duel.BOSSES[i % 4])
+		check(d.boss and d.danger, "a round has a boss")
 		while not d.reason:
 			var safe := false # somewhere else, out of the rival's reach
 			for to in d.moves(d.turn):
-				safe = safe or to != d.target and not Duel.reach[to].has(d.pos[1 - d.turn])
+				safe = safe or not d.danger >> to & 1 and not Duel.reach[to].has(d.pos[1 - d.turn])
+			var me := d.turn
 			var to := d.choose("medium")
-			var under := to == d.target
-			check(d.play(to), "legal with a king")
-			lost += int(under and safe and not d.reason in ["hit", "stuck"])
+			var under := d.danger >> to & 1
+			check(d.play(to), "legal with a boss")
+			lost += int(under and safe and d.reason == "boss" and d.winner != me)
+			check(d.reason or not d.boss_at or not d.pos.has(d.boss_at) and not d.is_blocked(d.boss_at), "the boss has its own tile")
 			d.aim()
 	# Now and then the other leaf loses too.
-	check(lost < 8, "the medium bot walked under the king %d times" % lost)
+	check(lost < 8, "the medium bot walked under the boss %d times" % lost)
 	finished += 1
 
 
@@ -110,7 +117,7 @@ func bots() -> void:
 			var strong: int = i % 2
 			var d := Duel.new(i / 2 % 2)
 			if i % 4 < 2:
-				d.crown()
+				d.enter(Duel.BOSSES.pick_random())
 			while not d.reason:
 				var t := Time.get_ticks_msec()
 				var to := d.choose(pair[0 if d.turn == strong else 1])

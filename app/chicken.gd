@@ -13,6 +13,9 @@ var _anim: AnimationPlayer
 var _stars: Node3D
 var _splash: PackedScene
 var _path: Tween
+var _hat: Node3D ## null without one
+var _comb: Node3D
+var _egg: Node3D ## the one that broke on its head
 
 
 static func catalog() -> Dictionary:
@@ -36,6 +39,8 @@ static func outfit(loadout: Dictionary) -> Dictionary:
 
 
 func wear(loadout: Dictionary) -> void:
+	_hat = null
+	_egg = null
 	for c in get_children():
 		c.free()
 	var on := outfit(loadout)
@@ -43,10 +48,13 @@ func wear(loadout: Dictionary) -> void:
 	add_child(model)
 	_anim = model.find_child("AnimationPlayer")
 	_anim.playback_default_blend_time = .1
-	model.find_child("comb").visible = on.hat == "none" # a hat covers it
+	_comb = model.find_child("comb")
 	for slot in ["hat", "neck"]:
 		if on[slot] != "none":
-			model.find_child("socket_" + slot).add_child(load(scene_path(slot, on[slot])).instantiate())
+			var item: Node3D = load(scene_path(slot, on[slot])).instantiate()
+			model.find_child("socket_" + slot).add_child(item)
+			if slot == "hat":
+				_hat = item
 	_stars = load("res://models/stars.scn").instantiate()
 	_stars.position.y = .75
 	add_child(_stars)
@@ -78,6 +86,7 @@ func stand(at: Vector3) -> void:
 		_path.kill()
 	position = at + Vector3.UP * REST
 	_stars.hide()
+	_clean()
 	_anim.stop() # no blending: it may have been upside down
 	calm()
 
@@ -91,9 +100,9 @@ func act(anim: String) -> void:
 
 
 ## Travels in an arc that starts after `wait` seconds, then lands.
-func travel(to: Vector3, wait: float, time: float, height: float) -> void:
+func travel(to: Vector3, wait: float, time: float, height: float, up := 0.0) -> void:
 	var from := position
-	to.y = REST
+	to.y = REST + up
 	_path = create_tween()
 	_path.tween_method(func(k: float) -> void:
 		position = from.lerp(to, k) + Vector3.UP * 4 * height * k * (1 - k), 0.0, 1.0, time).set_delay(wait)
@@ -106,6 +115,44 @@ func soak() -> void:
 	_path = create_tween()
 	_path.tween_property(self, "position:y", Board.GROUND - .3, .16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	_path.tween_property(self, "position:y", Board.GROUND + .12, .9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+
+
+## An egg falls on its head and breaks there; it stays until the chicken stands
+## somewhere again. A hat flies off first.
+func egg(wait: float) -> void:
+	_clean()
+	_egg = load("res://models/splat.scn").instantiate()
+	_comb.get_parent().find_child("socket_hat").add_child(_egg)
+	var whole: Node3D = _egg.get_node("egg")
+	var mess: Node3D = _egg.get_node("mess")
+	whole.hide()
+	mess.hide()
+	var t := _egg.create_tween() # ends with the egg
+	t.tween_interval(wait)
+	if _hat:
+		t.tween_property(_hat, "position", Vector3(.5, 1.1, -.4), .3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		t.parallel().tween_property(_hat, "scale", Vector3.ONE * .01, .3)
+		t.tween_callback(_hat.hide)
+	t.tween_callback(whole.show)
+	t.tween_property(whole, "position:y", .1, .4).from(2.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_callback(func() -> void:
+		whole.hide()
+		mess.show()
+		_comb.hide()
+		_egg.get_node("shards").emitting = true)
+	t.tween_property(mess, "scale", Vector3.ONE, .5).from(Vector3(1.5, .2, 1.5)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+	t.parallel().tween_property(mess.get_node("drips"), "scale:y", 1.0, 2.5).from(.3)
+
+
+func _clean() -> void:
+	if _egg:
+		_egg.free()
+		_egg = null
+	if _hat:
+		_hat.position = Vector3.ZERO
+		_hat.scale = Vector3.ONE
+		_hat.show()
+	_comb.visible = _hat == null # a hat covers it
 
 
 func new_splash() -> CPUParticles3D:
