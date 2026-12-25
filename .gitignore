@@ -1,0 +1,4 @@
+/server/api
+.godot/
+*.import.tmp
+.env

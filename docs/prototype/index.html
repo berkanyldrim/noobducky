@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Yüz ya da Uç</title>
+<meta name="claude:search" content="Telefonda oynanan 3 boyutlu, sırayla hamle yapılan ördek düellosu. Oyuncu ördeğini 1 kare yüzdürür ya da 3 kare uçurur; kalktığı nilüfer yaprağı batar. Rakibi hamlesiz bırakan ya da üstüne konup suya düşüren kazanır. Üç zorlukta bot ve aynı telefonda iki kişilik mod var. Güneşli bir bahçe göletinde oyuncak gibi ördekler, nilüferler ve canlı su; satranç atı düellolarına benzer bir strateji oyunu.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#12444b;--card:#fffdf2;--sun:#ffce2e;--red:#ff5147}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#79c64f;color:var(--ink);font:500 16px/1.3 "Baloo 2",system-ui,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#stage,#stage canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;left:0;right:0;margin:auto;width:min(100%,480px);padding:10px 12px;z-index:3;pointer-events:none}
+.hud>*{pointer-events:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="taps"></div>
+
+<style>
+#top{top:0}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:0 0 6px;text-align:center;color:#fff;text-shadow:0 3px 0 #2c6b2a,0 0 12px #1e572a}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:var(--card);border-radius:22px;padding:5px;box-shadow:0 4px 0 #d8c98d,0 8px 18px #0b3a2a55}
+.vs>div{padding:4px 12px;border-radius:17px;line-height:1.15}
+.vs>div:last-child{text-align:right}
+.vs .on{background:var(--sun)}
+.vs b{display:block;font-size:17px}.vs span{font-size:14px}
+#score{font-size:28px;font-weight:800;padding:0 10px;font-variant-numeric:tabular-nums}
+#cup{position:fixed;z-index:4;left:0;right:0;top:19%;text-align:center;font-size:min(25vw,130px);line-height:1;font-weight:800;color:var(--sun);-webkit-text-stroke:3px #fff;text-shadow:0 7px 0 #d98200,0 14px 26px #0008;opacity:0;pointer-events:none}
+#cup.go{animation:cup 1.3s}
+@keyframes cup{0%{opacity:0;transform:scale(.2) rotate(-14deg)}18%{opacity:1;transform:scale(1.2) rotate(5deg)}30%,75%{opacity:1;transform:scale(1) rotate(-4deg)}100%{opacity:0;transform:translateY(-50px)}}
+</style>
+<div class="hud" id="top">
+  <h1>Yüz ya da Uç</h1>
+  <div class="vs">
+    <div id="p0"><b id="n0">Sen</b><span id="m0"></span></div>
+    <strong id="score" aria-label="Raunt skoru">0 – 0</strong>
+    <div id="p1"><b id="n1">Bot</b><span id="m1"></span></div>
+  </div>
+</div>
+<div id="cup" aria-hidden="true">CUP!</div>
+
+<style>
+#low{bottom:0;display:grid;gap:7px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#msg{margin:0;min-height:44px;padding:6px 14px;border-radius:18px;background:var(--card);display:grid;place-items:center;text-align:center;font-size:17px;font-weight:700;line-height:1.2;box-shadow:0 4px 0 #d8c98d}
+.key{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:0;font-size:15px;font-weight:700;color:#fff;background:#0f5a63e6;border-radius:14px;padding:3px 10px;justify-self:center}
+.key i{display:inline-block;width:15px;height:15px;border-radius:50%;border:3px solid #fff;vertical-align:-2px;margin-right:5px}
+.key .f{border-color:var(--sun)}.key .h{border-color:var(--red)}
+.row{display:grid;grid-template-columns:1fr;gap:7px}
+button{font-family:inherit}
+#go{font-weight:800;font-size:19px;min-height:50px;border:0;border-radius:18px;background:var(--sun);color:#4a2f00;box-shadow:0 5px 0 #d08e00;cursor:pointer}
+#go:active{transform:translateY(3px)}
+#go.quiet{display:none}
+fieldset{border:0;padding:4px;margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#0f5a63;border-radius:18px;color:#fff}
+legend{position:absolute;clip-path:inset(50%)}
+label{position:relative;display:grid;place-items:center;min-height:44px;border-radius:14px;font-weight:700;cursor:pointer}
+label:has(:checked){background:var(--card);color:var(--ink)}
+label input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+label:has(:focus-visible),#go:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#taps button{position:fixed;z-index:2;transform:translate(-50%,-50%);border:0;border-radius:50%;background:none;padding:0;cursor:pointer}
+#taps button:focus-visible{outline:4px solid #fff}
+</style>
+<div class="hud" id="low">
+  <p class="key"><span><i></i>Yüz: 1 kare</span><span><i class="f"></i>Uç: düz 3 kare</span><span><i class="h"></i>CUP!</span></p>
+  <p id="msg" aria-live="polite">Gölet hazırlanıyor…</p>
+  <button id="go" class="quiet"></button>
+  <fieldset id="mode"><legend>Rakip</legend>
+  <label><input type="radio" name="mode" id="kolay" value="kolay">Kolay</label>
+  <label><input type="radio" name="mode" id="orta" value="orta" checked>Orta</label>
+  <label><input type="radio" name="mode" id="zor" value="zor">Zor</label>
+  <label><input type="radio" name="mode" id="iki" value="iki">2 kişi</label>
+  </fieldset>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const N = 6, CELLS = N * N;
+const MISSING = [0, N - 1, CELLS - N, CELLS - 1];
+const REACH = Array.from({length: CELLS}, (_, i) => {
+  const r = [];
+  for (let j = 0; j < CELLS; j++) {
+    const x = Math.abs(i % N - j % N), y = Math.abs((i / N | 0) - (j / N | 0));
+    if (i !== j && ((x <= 1 && y <= 1) || (x * y === 0 && x + y === 3))) r.push(j);
+  }
+  return r;
+});
+const isFly = (a, b) => !(Math.abs(a % N - b % N) <= 1 && Math.abs((a / N | 0) - (b / N | 0)) <= 1);
+const moves = (a, sunk) => REACH[a].filter(t => !sunk[t]);
+
+// a: sırası gelen, b: rakip. Pozitif puan sıradaki için iyi.
+function search(a, b, sunk, depth, lo, hi) {
+  const m = moves(a, sunk);
+  if (!m.length) return -1000 - depth;
+  if (m.includes(b)) return 1000 + depth;
+  if (!depth) return m.length - moves(b, sunk).length;
+  sunk[a] = 1;
+  for (const t of m) {
+    lo = Math.max(lo, -search(b, t, sunk, depth - 1, -hi, -lo));
+    if (lo >= hi) break;
+  }
+  sunk[a] = 0;
+  return lo;
+}
+const BOT = {kolay: {depth: 1, slip: .3}, orta: {depth: 2, slip: 0}, zor: {depth: 6, slip: 0}};
+function botMove(a, b, sunk, level) {
+  const m = moves(a, sunk), {depth, slip} = BOT[level];
+  if (m.includes(b)) return b;
+  if (Math.random() < slip) return m[Math.random() * m.length | 0];
+  sunk = sunk.slice(); sunk[a] = 1;
+  let best = -Infinity, pick = [];
+  for (const t of m) {
+    const v = -search(b, t, sunk, depth - 1, -9999, 9999);
+    if (v > best) { best = v; pick = [t]; } else if (v === best) pick.push(t);
+  }
+  return pick[Math.random() * pick.length | 0];
+}
+// Ördekler ortaya göre simetrik başlar ve ilk hamlede birbirine ulaşamaz.
+function startPos() {
+  for (;;) {
+    const a = Math.random() * CELLS | 0, b = CELLS - 1 - a;
+    if (!MISSING.includes(a) && !REACH[a].includes(b)) return [a, b];
+  }
+}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id), T = THREE;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rnd = (a = 1, b = 0) => b + Math.random() * (a - b), {sin, cos, PI, max, min, hypot} = Math;
+const at = i => [i % N - 2.5, (i / N | 0) - 2.5];           // kare -> dünya (x, z)
+
+/* ---------- Sahne ---------- */
+const R = new T.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
+R.setPixelRatio(min(devicePixelRatio, 2));
+R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+$('stage').append(R.domElement);
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .1, 60);
+scene.background = new T.Color('#8fd36a'); scene.fog = new T.Fog('#a9dd84', 17, 34);
+const add = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => {
+  const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+};
+const mat = (color, rough = .6, more) => new T.MeshStandardMaterial({color, roughness: rough, ...more});
+{ // gökyüzü yansıması: oyuncak parlaklığı buradan geliyor
+  const s = new T.Scene(), g = new T.SphereGeometry(10, 24, 16), c = [], a = new T.Color();
+  for (let i = 0; i < g.attributes.position.count; i++) {
+    const y = g.attributes.position.getY(i) / 10;
+    a.set(y > .75 ? '#ffffff' : y > 0 ? '#bfe6ff' : '#86b85a').multiplyScalar(y > .75 ? 1.5 : y > 0 ? .62 : .32); c.push(a.r, a.g, a.b);
+  }
+  g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+  s.add(new T.Mesh(g, new T.MeshBasicMaterial({vertexColors: true, side: T.BackSide})));
+  scene.environment = new T.PMREMGenerator(R).fromScene(s, .05).texture;
+}
+const sun = new T.DirectionalLight('#fff0d2', 2.15);
+sun.position.set(-6, 11, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -8, right: 8, top: 9, bottom: -8, near: 1, far: 28});
+sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 4;
+scene.add(sun);
+
+/* ---------- Yumuşak biçimler: mesafe fonksiyonundan yüzey ---------- */
+const smin = (a, b, k) => { const h = max(k - Math.abs(a - b), 0) / k; return min(a, b) - h * h * k / 4; };
+const ell = (x, y, z, cx, cy, cz, rx, ry, rz) => { const a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz, k = hypot(a, b, c); return (k - 1) * min(rx, ry, rz); };
+const cone = (x, y, z, a, b, r1, r2) => { // iki ucu farklı kalınlıkta kapsül
+  const d = b.map((v, i) => v - a[i]), p = [x - a[0], y - a[1], z - a[2]];
+  const h = max(0, min(1, (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
+  return hypot(p[0] - d[0] * h, p[1] - d[1] * h, p[2] - d[2] * h) - (r1 + (r2 - r1) * h);
+};
+function blob(f, seg = 48) {
+  const g = new T.SphereGeometry(1, seg, seg * .7 | 0), P = g.attributes.position, M = g.attributes.normal, e = .002;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    let lo = 0, hi = 1.4;
+    for (let n = 0; n < 22; n++) { const m = (lo + hi) / 2; f(x * m, y * m, z * m) < 0 ? lo = m : hi = m; }
+    const a = x * lo, b = y * lo, c = z * lo;
+    const n = [f(a + e, b, c) - f(a - e, b, c), f(a, b + e, c) - f(a, b - e, c), f(a, b, c + e) - f(a, b, c - e)], l = hypot(...n) || 1;
+    P.setXYZ(i, a, b, c); M.setXYZ(i, n[0] / l, n[1] / l, n[2] / l);
+  }
+  return g;
+}
+
+/* ---------- Ördek ---------- */
+const G = {
+  body: blob((x, y, z) => smin(smin(ell(x, y, z, 0, 0, 0, .35, .29, .42), ell(x, y, z, 0, .05, .17, .3, .28, .27), .15), cone(x, y, z, [0, .08, -.3], [0, .33, -.58], .16, .035), .2)),
+  head: blob((x, y, z) => smin(smin(ell(x, y, z, 0, .02, 0, .31, .3, .3), ell(x, y, z, 0, -.09, .05, .3, .2, .25), .1), cone(x, y, z, [0, .25, -.05], [0, .4, -.14], .07, .025), .08)),
+  bill: blob((x, y, z) => smin(ell(x, y, z, 0, 0, .02, .135, .05, .13), ell(x, y, z, 0, .022, .11, .125, .03, .07), .06), 32),
+  jaw: blob((x, y, z) => ell(x, y, z, 0, 0, 0, .1, .03, .11), 24),
+  wing: blob((x, y, z) => smin(smin(ell(x, y, z, 0, -.02, -.02, .055, .15, .2), cone(x, y, z, [0, -.03, -.12], [0, .05, -.33], .07, .03), .1), cone(x, y, z, [0, -.08, -.1], [0, -.07, -.27], .06, .03), .06), 36),
+  ball: new T.SphereGeometry(1, 24, 18),
+  scarf: new T.TorusGeometry(.215, .062, 14, 40),
+  foot: blob((x, y, z) => smin(ell(x, y, z, 0, 0, .02, .05, .025, .07), smin(cone(x, y, z, [0, 0, 0], [.07, 0, .1], .03, .02), cone(x, y, z, [0, 0, 0], [-.07, 0, .1], .03, .02), .04), .04), 24),
+};
+const eyeM = mat('#15191f', .12), white = new T.MeshBasicMaterial({color: '#fff'}), orange = mat('#ff8a1c', .35), pink = mat('#ff9a9a', .8, {transparent: true, opacity: .75});
+function duck(c, wingC, scarfC, hat) {
+  const root = new T.Group(), body = new T.Group(), head = new T.Group(), hatG = new T.Group();
+  const skin = mat(c, .42), wm = mat(wingC, .45), sm = mat(scarfC, .75);
+  scene.add(root); root.add(body); body.position.y = .29; body.add(head);
+  add(G.body, skin, 0, 0, 0, body);
+  const wings = [-1, 1].map(s => {
+    const p = new T.Group(); p.position.set(s * .31, .08, .06); body.add(p);
+    const w = add(G.wing, wm, s * .03, -.03, -.05, p); w.rotation.z = s * .22; return p;
+  });
+  const sc = add(G.scarf, sm, 0, .255, .17, body); sc.rotation.x = PI / 2 - .18;
+  const tail = add(G.ball, sm, .17, .15, .36, body); tail.scale.set(.05, .1, .035); tail.rotation.z = .35;
+  const tail2 = add(G.ball, sm, .09, .14, .4, body); tail2.scale.set(.045, .085, .035);
+  head.position.set(0, .5, .17);
+  add(G.head, skin, 0, 0, 0, head);
+  add(G.bill, orange, 0, -.055, .33, head);
+  const jaw = add(G.jaw, mat('#e06a08', .4), 0, -.1, .3, head);
+  const eyes = [-1, 1].map(s => {
+    const e = new T.Group(); e.position.set(s * .155, .06, .243); e.rotation.y = s * .5; head.add(e);
+    add(G.ball, eyeM, 0, 0, 0, e).scale.set(.066, .09, .036);
+    add(G.ball, white, .02, .036, .031, e).scale.setScalar(.023);
+    add(G.ball, white, -.016, -.022, .031, e).scale.setScalar(.009);
+    const k = add(G.ball, pink, s * .235, -.055, .185, head); k.scale.set(.05, .034, .02); k.rotation.y = s * .85; k.castShadow = false;
+    return e;
+  });
+  const feet = [-1, 1].map(s => add(G.foot, orange, s * .13, -.27, .1, body));
+  hatG.position.y = .24; head.add(hatG);
+  let prop;
+  if (hat === 'prop') { // pervaneli şapka
+    const dome = new T.SphereGeometry(.235, 32, 14, 0, PI * 2, 0, PI / 2);
+    add(dome, mat('#2f7de0', .5), 0, -.03, 0, hatG).scale.y = .72;
+    add(new T.TorusGeometry(.232, .024, 10, 36), mat('#ffffff', .5), 0, -.025, 0, hatG).rotation.x = PI / 2;
+    add(new T.CylinderGeometry(.014, .014, .1, 8), mat('#fff'), 0, .17, 0, hatG);
+    prop = new T.Group(); prop.position.y = .22; hatG.add(prop);
+    [['#ff5147', 1], ['#ffce2e', -1]].forEach(([k, s]) => { const b = add(G.ball, mat(k, .4), s * .1, 0, 0, prop); b.scale.set(.105, .012, .04); b.rotation.x = s * .35; });
+    add(G.ball, mat('#ff5147', .4), 0, 0, 0, prop).scale.setScalar(.03);
+  } else { // hasır şapka
+    const pts = [[0, .2], [.09, .2], [.15, .17], [.175, .08], [.18, 0], [.27, -.02], [.36, .015], [.36, .0], [.27, -.045], [.17, -.03]].map(p => new T.Vector2(...p));
+    add(new T.LatheGeometry(pts, 40), mat('#f0c766', .85, {side: T.DoubleSide}), 0, 0, 0, hatG);
+    add(new T.CylinderGeometry(.181, .186, .05, 36, 1, true), mat(scarfC, .6), 0, .03, 0, hatG);
+    hatG.rotation.set(-.3, 0, .1); hatG.scale.setScalar(.88); hatG.position.z = -.05;
+  }
+  const stars = new T.Group(); stars.position.y = .5; head.add(stars); stars.visible = false;
+  for (let i = 0; i < 4; i++) add(new T.OctahedronGeometry(.05), new T.MeshBasicMaterial({color: '#ffe14d'}), cos(i * PI / 2) * .33, 0, sin(i * PI / 2) * .33, stars);
+  root.scale.setScalar(1.12);
+  return {root, body, head, wings, eyes, feet, jaw, prop, hatG, stars, hy: hatG.position.y, q: 0, qv: 0, yaw: 0, want: 0, blink: rnd(3, 1), seed: rnd(9), mood: '', act: null, flap: 0};
+}
+const D = [duck('#ffc91f', '#ffb300', '#2673d9', 'prop'), duck('#ffffff', '#e3edf2', '#ee3f3f', 'straw')];
+
+/* ---------- Nilüfer yaprakları ---------- */
+const leafG = (() => {
+  const RI = 12, SE = 72, gap = .3, p = [], c = [], ix = [], k = new T.Color(), A = new T.Color('#86cf48'), B = new T.Color('#3f9f3a'), V = new T.Color('#c2ec7a');
+  for (let r = 0; r <= RI + 1; r++) for (let s = 0; s <= SE; s++) {
+    const f = min(r, RI) / RI, a = gap / 2 + (PI * 2 - gap) * s / SE, edge = min(s, SE - s) / SE;
+    const wob = 1 + .018 * sin(a * 9), rad = .455 * f * wob * (edge < .03 ? .93 + edge * 2.3 : 1);
+    const vein = Math.pow(max(0, cos(a * 5.5)), 40) * (f > .12 ? 1 : 0);
+    const y = r > RI ? -.03 : .035 + .055 * f ** 5 + .012 * sin(a * 4) * f * f + vein * .008;
+    p.push(cos(a) * rad * (r > RI ? .97 : 1), y, sin(a) * rad * (r > RI ? .97 : 1));
+    k.copy(A).lerp(B, f * .85).lerp(V, vein * .75); if (f > .93) k.lerp(V, .35); if (r > RI) k.set('#2c7d3a'); c.push(k.r, k.g, k.b);
+    if (r <= RI && s < SE) { const q = r * (SE + 1) + s; ix.push(q, q + 1, q + SE + 1, q + 1, q + SE + 2, q + SE + 1); }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+  g.setIndex(ix); g.computeVertexNormals(); return g;
+})();
+const leafM = ['#ffffff', '#e6ffd8', '#fff7cf'].map(c => mat(c, .5, {vertexColors: true, side: T.DoubleSide}));
+const pads = REACH.map((_, i) => {
+  if (MISSING.includes(i)) return null;
+  const [x, z] = at(i), m = add(leafG, leafM[i % 3], x, 0, z);
+  m.rotation.y = i * 2.4; return {m, y: 0, v: 0, sunk: false, s: 1, ph: rnd(9)};
+});
+
+/* ---------- Su ---------- */
+const HALF = 3.72, RIP = 10, rip = Array.from({length: RIP}, () => new T.Vector4(0, 0, -99, 0));
+let ripN = 0;
+const water = new T.Mesh(new T.PlaneGeometry(HALF * 2 + .5, HALF * 2 + .5).rotateX(-PI / 2), new T.ShaderMaterial({
+  uniforms: {t: {value: 0}, rip: {value: rip}},
+  vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `precision highp float;varying vec2 p;uniform float t;uniform vec4 rip[${RIP}];
+  vec2 h(vec2 c){c=vec2(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3)));return fract(sin(c)*43758.5453);}
+  float cell(vec2 u){vec2 i=floor(u),f=fract(u);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),o=h(i+g);o=.5+.42*sin(t*.9+6.28*o);float d=length(g+o-f);if(d<a){b=a;a=d;}else if(d<b)b=d;}return b-a;}
+  void main(){
+    vec2 q=abs(p)-${(HALF - 1.1).toFixed(2)};float sd=length(max(q,0.))+min(max(q.x,q.y),0.)-1.1;
+    vec2 w=p;float ring=0.;
+    for(int i=0;i<${RIP};i++){float a=t-rip[i].z;if(a<0.||a>2.2)continue;vec2 d=p-rip[i].xy;float l=length(d),s=(l-a*1.25)*9.;float k=rip[i].w*exp(-s*s*.35)*(1.-a/2.2);ring+=k;w+=d/max(l,.01)*k*.12;}
+    float deep=smoothstep(0.,-2.4,sd);
+    vec3 c=mix(vec3(.36,.88,.86),vec3(.07,.60,.76),deep);
+    w+=.07*vec2(sin(p.y*2.+t),cos(p.x*2.2+t*.8));
+    float ca=1.-smoothstep(.0,.13,cell(w*1.15));
+    c=mix(c,vec3(.72,.98,.97),ca*.42);
+    c=mix(c,vec3(.02,.42,.62),(1.-smoothstep(.0,.35,cell(w*.6+4.)))*.13);
+    float foam=smoothstep(-.17+.05*sin(p.x*5.+p.y*4.+t*1.5),-.05,sd);
+    c=mix(c,vec3(.95,1.,.98),foam*.8);
+    c=mix(c,vec3(1.),clamp(ring,0.,1.)*.75);
+    gl_FragColor=vec4(c,1.);}`
+}));
+scene.add(water);
+const shade = add(new T.PlaneGeometry(8.5, 8.5).rotateX(-PI / 2), new T.ShadowMaterial({color: '#03405e', opacity: .33}), 0, .006, 0); shade.castShadow = false;
+let now = 0;
+const ripple = (x, z, k = 1) => rip[ripN++ % RIP].set(x, z, now, k);
+
+/* balık gölgeleri */
+const fishM = new T.MeshBasicMaterial({color: '#0a4f74', transparent: true, opacity: .3, depthWrite: false});
+const fish = [0, 1, 2].map(i => {
+  const g = new T.Group(); scene.add(g);
+  const b = add(new T.CircleGeometry(1, 20).rotateX(-PI / 2), fishM, 0, .01, 0, g); b.scale.set(.09, 1, .22); b.castShadow = false;
+  const t = add(new T.CircleGeometry(.12, 3).rotateX(-PI / 2).rotateY(PI / 2), fishM, 0, .01, -.27, g); t.castShadow = false;
+  return {g, t, i};
+});
+
+/* ---------- Bahçe ---------- */
+{
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x2 = cv.getContext('2d');
+  x2.fillStyle = '#63b03a'; x2.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 130; i++) { x2.fillStyle = i % 2 ? '#71bd43' : '#58a434'; x2.globalAlpha = .35; x2.beginPath(); x2.ellipse(rnd(256), rnd(256), rnd(26, 6), rnd(16, 5), rnd(3), 0, 7); x2.fill(); }
+  const tx = new T.CanvasTexture(cv); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(9, 9); tx.colorSpace = T.SRGBColorSpace;
+  // ortası göletin biçiminde oyuk çim
+  const s = new T.Shape(); s.absarc(0, 0, 30, 0, PI * 2);
+  const h = new T.Path(), a = HALF - 1.1, r = 1.12;
+  h.absarc(a, a, r, 0, PI / 2); h.absarc(-a, a, r, PI / 2, PI); h.absarc(-a, -a, r, PI, PI * 1.5); h.absarc(a, -a, r, PI * 1.5, PI * 2); s.holes.push(h);
+  const g = new T.ShapeGeometry(s, 24).rotateX(PI / 2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 30, uv.getY(i) / 30);
+  g.index.array.reverse(); g.computeVertexNormals();
+  add(g, new T.MeshStandardMaterial({map: tx, roughness: 1}), 0, .1, 0).castShadow = false;
+
+  // kıyı taşları
+  const stone = blob((x, y, z) => ell(x, y, z, 0, 0, 0, .3, .21, .25) + .018 * sin(x * 13) * cos(z * 11), 20), cols = ['#d9d3c4', '#c3bfb6', '#e8dfca', '#b4b7b4'];
+  const P = [], L = 34; for (let i = 0; i < L * 4; i++) { // yuvarlak kare çevresi
+    const u = i / (L * 4) * PI * 2, c = cos(u), z = sin(u), k = Math.pow(Math.abs(c) ** 5.2 + Math.abs(z) ** 5.2, -1 / 5.2) * (HALF + .13); P.push([c * k, z * k]);
+  }
+  let last = [99, 99]; const spots = P.filter(p => hypot(p[0] - last[0], p[1] - last[1]) > .46 && (last = p));
+  const im = new T.InstancedMesh(stone, mat('#fff', .85), spots.length), o = new T.Object3D(), col = new T.Color(); im.castShadow = im.receiveShadow = true;
+  spots.forEach((p, i) => { o.position.set(p[0] + rnd(.05, -.05), .1, p[1] + rnd(.05, -.05)); o.rotation.set(rnd(.2), rnd(6), rnd(.2)); o.scale.setScalar(rnd(1.2, .85)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, col.set(cols[i * 7 % 4])); });
+  scene.add(im);
+
+  // çim tutamları ve çiçekler
+  const out = (n, d) => { const l = []; while (l.length < n) { const x = rnd(9, -9), z = rnd(9, -13); if (max(Math.abs(x), Math.abs(z)) > HALF + d) l.push([x, z]); } return l; };
+  const blade = new T.ConeGeometry(.035, .24, 4).translate(0, .12, 0), gr = out(420, .45), gi = new T.InstancedMesh(blade, mat('#7ccb48', .9, {emissive: '#2f6b1c'}), gr.length * 3); let n = 0;
+  gr.forEach(([x, z]) => { for (let j = 0; j < 3; j++) { o.position.set(x + rnd(.09, -.09), .1, z + rnd(.09, -.09)); o.rotation.set(rnd(.5, -.5), rnd(6), rnd(.5, -.5)); o.scale.setScalar(rnd(1.2, .6)); o.updateMatrix(); gi.setMatrixAt(n++, o.matrix); } }); scene.add(gi);
+  const petal = blob((x, y, z) => { const a = Math.atan2(z, x), r = hypot(x, z); return max(r - .1 * (.72 + .28 * Math.abs(cos(a * 2.5))), Math.abs(y) - .02) * .7; }, 30), fl = out(70, .6), fi = new T.InstancedMesh(petal, mat('#fff', .7), fl.length), ci = new T.InstancedMesh(new T.SphereGeometry(.035, 10, 8), mat('#ffc61a'), fl.length);
+  fl.forEach(([x, z], i) => { o.position.set(x, .2, z); o.rotation.set(rnd(.4), rnd(6), rnd(.3)); o.scale.setScalar(rnd(1.3, .8)); o.updateMatrix(); fi.setMatrixAt(i, o.matrix); fi.setColorAt(i, col.set(['#ffffff', '#ff8fc0', '#ffe25a', '#b99bff'][i % 4])); o.position.y = .225; o.updateMatrix(); ci.setMatrixAt(i, o.matrix); }); fi.castShadow = true; scene.add(fi, ci);
+
+  // ağaç ve çalılar
+  const puff = blob((x, y, z) => hypot(x, y, z) - .94 - .035 * sin(x * 5 + 1) * sin(y * 5) * sin(z * 5), 40);
+  const greens = ['#4fae3c', '#66c246', '#3f9c40', '#7fd050'].map(c => mat(c, .85)), bark = mat('#9a6238', .9);
+  const bush = (x, z, s, k = 0) => { for (const [a, b, c, r] of [[0, .45, 0, .7], [.55, .3, .2, .5], [-.55, .32, .1, .52], [.1, .25, .5, .45]]) add(puff, greens[(k + (r > .6)) % 4], x + a * s, b * s, z + c * s).scale.setScalar(r * s); };
+  const tree = (x, z, s, k = 0) => { add(new T.CylinderGeometry(.16 * s, .26 * s, 1.5 * s, 12), bark, x, .7 * s, z); for (const [a, b, c, r] of [[0, 2.1, 0, 1], [.7, 1.65, .25, .68], [-.7, 1.75, .2, .7], [.1, 1.5, .65, .62], [0, 2.8, -.1, .62]]) add(puff, greens[(k + (b > 1.9)) % 4], x + a * s, b * s, z + c * s).scale.setScalar(r * s); };
+  [[-5.3, -6.6, 1.15, 0], [5.4, -6.9, 1.2, 2], [-2.4, -9.2, 1.3, 1], [2.9, -9.8, 1.4, 0], [-7.5, -3, 1.2, 2], [7.6, -3.4, 1.2, 1], [-7.6, -11, 1.5, 3], [7.4, -11, 1.5, 0], [0, -13, 1.6, 2]].forEach(a => tree(...a));
+  [[-3.2, -5.5, .8, 1], [3.6, -5.6, .85, 0], [-5.6, -.5, .8, 2], [5.7, .3, .8, 3], [-5.2, 4.6, .9, 0], [5.3, 4.9, .9, 1], [-2.2, 6.4, .8, 3], [2.6, 6.6, .85, 2]].forEach(a => bush(...a));
+
+  // ördek kulübesi
+  const H = new T.Group(); H.position.set(0, .1, -5.35); scene.add(H);
+  const wood = mat('#ffd9a0', .8), roof = mat('#f2574b', .6);
+  add(new T.BoxGeometry(1.5, .95, 1), wood, 0, .5, 0, H);
+  const tri = new T.Shape([[-.75, 0], [.75, 0], [0, .62]].map(p => new T.Vector2(...p)));
+  add(new T.ExtrudeGeometry(tri, {depth: 1, bevelEnabled: false}), wood, 0, .97, -.5, H);
+  for (const s of [-1, 1]) { const r = add(new T.BoxGeometry(1.14, .1, 1.3), roof, s * .43, 1.29, .03, H); r.rotation.z = -s * .69; }
+  const door = new T.Shape(); door.absarc(0, .42, .27, 0, PI); door.lineTo(-.27, 0); door.lineTo(.27, 0);
+  add(new T.ShapeGeometry(door, 20), mat('#5a3320', 1), 0, .04, .506, H);
+  const heart = add(new T.TorusGeometry(.13, .035, 10, 24), mat('#fff'), 0, 1.16, .51, H); heart.castShadow = false;
+  add(new T.CircleGeometry(.12, 20), mat('#7fd3ee', .2), 0, 1.16, .507, H);
+  const ramp = add(new T.BoxGeometry(.62, .06, 1.15), mat('#d99a58', .8), 0, .03, 1.0, H); ramp.rotation.x = .06;
+  for (let i = 0; i < 4; i++) add(new T.BoxGeometry(.62, .035, .05), mat('#b67a3e', .8), 0, .085 - i * .015, .62 + i * .26, H);
+
+  // sazlar
+  const stem = new T.CylinderGeometry(.018, .026, 1, 6).translate(0, .5, 0), cat = mat('#8a5128', .8), leaf = mat('#58a83c', .8);
+  for (const [x, z] of [[-3.55, -3.35], [-3.3, -3.6], [-3.75, -3.0], [3.6, -3.3], [3.35, -3.6], [3.8, -2.95], [-3.7, 3.3], [3.72, 3.25]]) for (let j = 0; j < 2; j++) {
+    const g = new T.Group(); g.position.set(x + rnd(.16, -.16), 0, z + rnd(.16, -.16)); g.rotation.set(rnd(.14, -.14), 0, rnd(.14, -.14)); g.scale.setScalar(rnd(1.1, .75)); scene.add(g);
+    add(stem, leaf, 0, 0, 0, g); add(G.ball, cat, 0, 1.02, 0, g).scale.set(.055, .15, .055);
+  }
+}
+// köşelerde nilüfer çiçekleri
+const lotus = MISSING.map((i, n) => {
+  const [x, z] = at(i), g = new T.Group(); g.position.set(x * .98, .02, z * .98); scene.add(g);
+  const pm = mat(['#ff9fcb', '#fff3fa', '#fff3fa', '#ff9fcb'][n], .5), pt = blob((x, y, z) => ell(x, y, z, 0, .16, 0, .075, .17, .03), 18);
+  [[8, 1.02], [7, .62], [5, .28]].forEach(([c, tilt], l) => { for (let k = 0; k < c; k++) { const a = new T.Group(); a.rotation.y = k / c * PI * 2 + l * .4; g.add(a); add(pt, pm, 0, 0, .05, a).rotation.x = tilt; } });
+  add(G.ball, mat('#ffd23f'), 0, .09, 0, g).scale.setScalar(.055); return g;
+});
+
+/* ---------- Hedef halkaları, damlalar ---------- */
+const ringG = new T.TorusGeometry(.33, .032, 8, 44).rotateX(PI / 2), ringM = {swim: new T.MeshBasicMaterial({color: '#ffffff'}), fly: new T.MeshBasicMaterial({color: '#ffd21f'}), hit: new T.MeshBasicMaterial({color: '#ff3b30'})};
+const ghostM = new T.MeshBasicMaterial({color: '#fff', transparent: true, opacity: .4, depthTest: false}); // ördeğin arkasında kalan halka da görünsün
+const dotG = new T.CylinderGeometry(.13, .13, .02, 24);
+const marks = Array.from({length: 12}, () => { const g = new T.Group(); scene.add(g); g.r = add(ringG, ringM.swim, 0, 0, 0, g); g.d = add(dotG, ringM.swim, 0, 0, 0, g); const o = add(ringG, ghostM, 0, 0, 0, g); o.castShadow = o.receiveShadow = false; g.r.castShadow = g.d.castShadow = false; g.visible = false; return g; });
+const dropM = mat('#c9f6ff', .1), drops = Array.from({length: 70}, () => { const m = add(new T.SphereGeometry(1, 10, 8), dropM); m.visible = false; m.receiveShadow = false; return {m, v: new T.Vector3(), g: 1}; });
+let dropN = 0;
+function spray(x, z, n, up, wide, size) {
+  for (let i = 0; i < n; i++) { const d = drops[dropN++ % drops.length], a = rnd(PI * 2), w = rnd(wide, wide * .25); d.m.visible = true; d.m.position.set(x, .03, z); d.v.set(cos(a) * w, rnd(up, up * .45), sin(a) * w); d.m.scale.setScalar(rnd(size, size * .4)); }
+}
+
+/* ---------- Kamera: tahta, üst ve alt panel arasına sığar ---------- */
+const v3 = new T.Vector3(); let W, H2, dist, shift = 0;
+const px = (x, y, z) => { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H2]; };
+const aim = (sx = 0, sy = 0) => { cam.position.set(sx, dist * .72 + sy, dist * .694); cam.lookAt(sx, sy, 0); cam.updateMatrixWorld(); };
+function fit() {
+  W = innerWidth; H2 = innerHeight; R.setSize(W, H2, false); cam.aspect = W / H2; cam.fov = W < H2 ? 42 : 34; cam.clearViewOffset(); cam.updateProjectionMatrix();
+  const top = $('top').getBoundingClientRect().bottom, bot = H2 - 178; let b;
+  for (dist = 6; dist < 32; dist *= 1.02) {
+    aim(); const c = [[-3.15, 0, 2.6], [3.15, 0, 2.6], [-3, 0, 3.3], [3, .9, -3]].map(p => px(...p));
+    b = [min(...c.map(p => p[0])), max(...c.map(p => p[0])), min(...c.map(p => p[1])), max(...c.map(p => p[1]))];
+    if (b[1] - b[0] < W - 8 && b[3] - b[2] < bot - top) break;
+  }
+  shift = (b[2] + b[3]) / 2 - (top + bot) / 2;
+  cam.setViewOffset(W, H2, 0, shift, W, H2);
+  if (g) buttons();
+}
+
+/* ---------- Oyun ---------- */
+let g, jobs = [], slow = 0, shake = 0;
+const after = (s, f) => jobs.push({at: now + s, f});
+const names = () => g.mode === 'iki' ? ['Sarı', 'Beyaz'] : ['Sen', 'Bot'];
+const mine = () => !g.over && !g.busy && (g.mode === 'iki' || !g.turn);
+function match(mode) { g = {mode, score: [0, 0], first: 1}; round(); }
+function round() {
+  if (max(...g.score) > 1) g.score = [0, 0];
+  const sunk = Array(CELLS).fill(0); MISSING.forEach(i => sunk[i] = 1);
+  g.first = 1 - g.first;
+  Object.assign(g, {sunk, pos: startPos(), turn: g.first, over: '', busy: false});
+  place(); next();
+}
+function place() { // her şeyi g'deki duruma getir
+  jobs = []; slow = 0;
+  pads.forEach((p, i) => { if (p) { p.sunk = !!g.sunk[i]; if (!p.sunk) p.v = rnd(.6, .2); } });
+  D.forEach((d, i) => {
+    const [x, z] = at(g.pos[i]); Object.assign(d, {act: null, mood: '', q: 0, qv: 2});
+    d.root.position.set(x, .06, z); d.root.rotation.set(0, d.yaw, 0); d.stars.visible = false; d.hatG.position.y = d.hy;
+  }); look();
+}
+const look = () => D.forEach((d, i) => { // rakibe doğru ama yüzü kameraya dönük
+  const [x, z] = at(g.pos[i]), [a, b] = at(g.pos[1 - i]), l = hypot(a - x, b - z) || 1; d.want = Math.atan2((a - x) / l * .7, (b - z) / l * .5 + .9);
+});
+function next() {
+  draw();
+  if (!g.over && g.mode !== 'iki' && g.turn === 1) after(.7, () => play(botMove(g.pos[1], g.pos[0], g.sunk, g.mode)));
+}
+function play(t) {
+  if (g.over || g.busy) return;
+  const me = g.turn, from = g.pos[me], fly = isFly(from, t), cup = t === g.pos[1 - me], d = D[me], [x, z] = at(from), [a, b] = at(t);
+  g.sunk[from] = 1; g.pos[me] = t; g.busy = true;
+  d.want = Math.atan2(a - x, b - z); d.qv = -5;
+  after(.12, () => { d.act = {x, z, a, b, t: 0, dur: fly ? .85 : .42, h: fly ? 1.55 : .45, fly}; d.qv = 6; pads[from].v = -1.6; });
+  after(.3, () => { pads[from].sunk = true; ripple(x, z, .9); spray(x, z, 6, 1.6, .5, .035); });
+  after(fly ? .97 : .54, () => {
+    d.qv = -7; pads[t].v = fly ? -2.6 : -1.5; ripple(a, b, fly ? 1 : .6); if (fly) spray(a, b, 8, 1.7, .9, .035);
+    if (cup) launch(1 - me, x, z);
+    after(cup ? 1.5 : .22, () => {
+      g.busy = false;
+      if (cup) end(me, 'cup');
+      else if (!moves(g.pos[1 - me], g.sunk).length) { end(me, 'stuck'); D[1 - me].mood = 'sad'; }
+      else { g.turn = 1 - me; look(); }
+      next();
+    });
+  });
+  draw();
+}
+function launch(i, fx, fz) { // rakip havalanır, en uygun kıyıda suya düşer
+  const d = D[i], [x, z] = at(g.pos[i]), dx = x - fx, dz = z - fz;
+  const side = Math.abs(dx) > Math.abs(dz) ? [Math.sign(dx) * 3.1, max(-2.4, min(2.4, z + dz * .4))] : [max(-2.4, min(2.4, x + dx * .4)), Math.sign(dz || 1) * 3.3];
+  d.act = {x, z, a: side[0], b: side[1], t: 0, dur: .95, h: 2, fly: true, spin: true}; d.mood = 'fall';
+  $('cup').className = ''; void $('cup').offsetWidth; $('cup').className = 'go';
+  if (!calm) { slow = .35; shake = .14; }
+  navigator.vibrate?.(60);
+  after(.95, () => { d.act = null; d.mood = 'wet'; d.stars.visible = true; d.qv = 6; ripple(...side, 1); after(.18, () => ripple(...side, .9)); after(.4, () => ripple(...side, .7)); spray(...side, 38, 4.6, 1.7, .085); if (!calm) shake = .12; });
+}
+function end(w, how) {
+  g.score[w]++; D[w].mood = 'win'; D[w].want = 0;
+  const [Wn, L] = [names()[w], names()[1 - w]], you = g.mode !== 'iki';
+  const why = how === 'cup'
+    ? (you ? (w ? 'Bot üstüne kondu.' : 'Botu suya düşürdün.') : `${Wn} ördek ${L} ördeği suya düşürdü.`)
+    : (you ? (w ? 'Gidecek yaprağın kalmadı.' : 'Botun gidecek yaprağı kalmadı.') : `${L} ördeğin gidecek yaprağı kalmadı.`);
+  g.over = `${why} ${g.score[w] > 1 ? 'Maçı' : 'Raundu'} ${you ? (w ? 'bot kazandı.' : 'kazandın!') : Wn + ' kazandı!'}`;
+}
+const kind = t => t === g.pos[1 - g.turn] ? 'hit' : isFly(g.pos[g.turn], t) ? 'fly' : 'swim';
+function draw() {
+  const [n0, n1] = names(), list = mine() ? moves(g.pos[g.turn], g.sunk) : [];
+  $('n0').textContent = n0; $('n1').textContent = n1; $('score').textContent = g.score.join(' – ');
+  for (const i of [0, 1]) { $('p' + i).className = !g.over && g.turn === i ? 'on' : ''; $('m' + i).textContent = moves(g.pos[i], g.sunk).length + ' hamle var'; }
+  marks.forEach((m, k) => {
+    const t = list[k]; m.visible = t !== undefined; if (!m.visible) return;
+    const [x, z] = at(t), c = kind(t); m.position.set(x, .13, z); m.i = t; m.r.material = m.d.material = ringM[c]; m.d.visible = c !== 'hit'; m.k = c === 'hit' ? 1.4 : 1;
+  });
+  $('msg').textContent = g.over || (g.mode === 'iki' ? `Sıra ${names()[g.turn]} ördekte` : g.turn ? 'Bot oynuyor…' : list.some(t => kind(t) === 'hit') ? 'Rakibe dokun: CUP!' : 'Sıra sende: bir halkaya dokun');
+  $('go').textContent = max(...g.score) > 1 ? 'Yeni maç' : 'Sonraki raunt'; $('go').className = g.over ? '' : 'quiet';
+  buttons();
+}
+function buttons() {
+  aim(); const size = px(.5, 0, 0)[0] - px(-.5, 0, 0)[0];
+  $('taps').innerHTML = (mine() ? moves(g.pos[g.turn], g.sunk) : []).map(t => {
+    const [x, z] = at(t), c = kind(t), p = px(x, c === 'hit' ? .3 : .08, z), s = max(44, size * (z / 14 + 1));
+    return `<button data-t="${t}" style="left:${p[0]}px;top:${p[1]}px;width:${s}px;height:${s * .92}px" aria-label="${{hit: 'CUP!', fly: 'Uç', swim: 'Yüz'}[c]}: ${(t / N | 0) + 1}. satır ${t % N + 1}. sütun"></button>`;
+  }).join('');
+}
+
+/* ---------- Kare döngüsü ---------- */
+const ease = k => k * k * (3 - 2 * k);
+function duckStep(d, dt, i) {
+  const r = d.root, a = d.act, s = now + d.seed; let y = .06 + (pads[g.pos[i]]?.y || 0), pitch = 0, flap = 0;
+  if (a) {
+    a.t += dt; const k = min(1, a.t / a.dur), e = a.fly ? k : ease(k);
+    r.position.x = a.x + (a.a - a.x) * e; r.position.z = a.z + (a.b - a.z) * e; y = .06 + 4 * a.h * k * (1 - k);
+    if (a.fly && !a.spin) { flap = 1; pitch = .35 * cos(k * PI); } else pitch = -.3 * cos(k * PI) * .5;
+    if (a.spin) { r.rotation.x = -k * PI * 2; r.rotation.z = k * 2.4; flap = 1; y -= k > .9 ? (k - .9) * 3 : 0; }
+    if (k >= 1 && !a.spin) d.act = null;
+  }
+  if (d.mood === 'wet') { y = -.2 + .05 * sin(s * 3); r.rotation.x = 0; r.rotation.z = .12 * sin(s * 2); d.hatG.position.y = d.hy + .1 + .03 * sin(s * 4); }
+  if (d.mood === 'win') { const h = Math.abs(sin(s * 5)); y += h * .3; flap = .8; }
+  r.position.y = y;
+  d.yaw += Math.atan2(sin(d.want - d.yaw), cos(d.want - d.yaw)) * min(1, dt * 11);
+  if (!a?.spin && d.mood !== 'wet') { r.rotation.x = 0; r.rotation.z = 0; } r.rotation.y = d.yaw;
+  d.body.rotation.x = pitch; d.body.rotation.z = a && !a.fly ? .16 * sin(a.t * 22) : 0;
+  d.qv += (-d.q * 190 - d.qv * 11) * dt; d.q = max(-.35, min(.35, d.q + d.qv * dt));
+  const b = .018 * sin(s * 2.6); d.body.scale.set(1 - d.q * .5 - b * .5, 1 + d.q + b, 1 - d.q * .5 - b * .5);
+  d.flap += (flap - d.flap) * min(1, dt * 14);
+  const worry = !g.over && moves(g.pos[i], g.sunk).length < 3;
+  const w = d.flap * (.95 + .75 * sin(now * 34)) + (worry ? .16 + .12 * sin(now * 20) : .03 * sin(s * 2.6));
+  d.wings[0].rotation.z = -w; d.wings[1].rotation.z = w;
+  const sad = d.mood === 'sad';
+  d.head.rotation.set((sad ? .3 : -.2) + .04 * sin(s * 1.7), d.mood ? 0 : .28 * sin(s * .8) * sin(s * .37), worry ? .06 * sin(now * 16) : .05 * sin(s * 1.1));
+  d.jaw.rotation.x = d.mood === 'win' || a?.spin ? .35 + .25 * sin(now * 18) : 0;
+  if ((d.blink -= dt) < 0) d.blink = rnd(4.2, 1.4);
+  const lid = d.mood === 'wet' || sad ? .35 : d.blink < .13 ? .12 : worry || a?.spin ? 1.25 : 1; d.eyes.forEach(e => e.scale.y = lid);
+  if (d.prop) d.prop.rotation.y += dt * (2 + d.flap * 40); d.stars.rotation.y += dt * 4;
+  d.feet.forEach((f, k) => { f.rotation.x = d.flap * .9 + (a && !a.fly ? .7 * sin(a.t * 24 + k * PI) : 0); });
+}
+let prev = 0, heavy = 0, count = 0;
+function frame(ms) {
+  requestAnimationFrame(frame);
+  const real = min(.05, (ms - prev) / 1000 || .016), raw = ms - prev; prev = ms;
+  if (++count > 60 && count < 260 && raw < 500) { heavy += raw > 30; if (heavy > 90) { heavy = -1e9; R.setPixelRatio(1); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; fit(); } } // yavaş telefonda çözünürlüğü düşür
+  slow = max(0, slow - real); const dt = real * (slow ? .3 : 1); now += dt;
+  for (const j of jobs.filter(j => j.at <= now)) { jobs.splice(jobs.indexOf(j), 1); j.f(); }
+  water.material.uniforms.t.value = now;
+  pads.forEach((p, i) => {
+    if (!p) return; const goal = p.sunk ? -.42 : 0;
+    p.v += ((goal - p.y) * (p.sunk ? 9 : 120) - p.v * (p.sunk ? 4 : 7)) * dt; p.y += p.v * dt; p.s += ((p.sunk ? .55 : 1) - p.s) * min(1, dt * 4);
+    p.m.position.y = p.y + .008 * sin(now * 1.6 + p.ph); p.m.scale.setScalar(p.s); p.m.visible = p.y > -.3;
+    p.m.rotation.x = .03 * sin(now * 1.3 + p.ph) + (p.sunk ? p.y * .8 : p.v * .05); p.m.rotation.z = .03 * cos(now * 1.1 + p.ph);
+  });
+  D.forEach((d, i) => duckStep(d, dt, i));
+  marks.forEach((m, k) => { if (m.visible) { m.scale.setScalar(m.k * (1 + .08 * sin(now * 5 + k * .6))); m.position.y = .13 + (pads[m.i]?.y || 0); } });
+  for (const d of drops) if (d.m.visible) { d.v.y -= 9 * dt; d.m.position.addScaledVector(d.v, dt); if (d.m.position.y < 0) d.m.visible = false; }
+  fish.forEach(({g: f, t, i}) => { const u = now * (.22 + i * .05) + i * 2.1, q = u + .02, X = v => 3 * sin(v * (1 + i * .3)), Z = v => 3 * cos(v * 1.3 + i); f.position.set(X(u), 0, Z(u)); f.rotation.y = Math.atan2(X(q) - X(u), Z(q) - Z(u)); t.rotation.y = .5 * sin(now * 9 + i); });
+  lotus.forEach((l, i) => { l.position.y = .02 + .015 * sin(now * 1.4 + i); l.rotation.z = .04 * sin(now + i); });
+  shake = max(0, shake - real * .3); aim(rnd(shake, -shake), rnd(shake, -shake));
+  R.render(scene, cam);
+}
+
+$('taps').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) play(+b.dataset.t); });
+$('go').addEventListener('click', round);
+$('mode').addEventListener('change', e => match(e.target.value));
+addEventListener('resize', fit);
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => g.busy ? {mode: g.mode} : g);
+const start = d => {
+  if (d?.mode) $(d.mode).checked = true;
+  fit();
+  if (d?.pos) { g = d; place(); next(); } else match(d?.mode || 'orta');
+  requestAnimationFrame(frame);
+};
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+
+</script>
+</body>
+</html>

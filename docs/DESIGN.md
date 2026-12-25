@@ -1,0 +1,80 @@
+# Noob Ducky: tasarım
+
+Sıra tabanlı, 1'e 1, 3D ördek düellosu. Hedef: Android ve iOS.
+Oynanabilir web denemesi: `prototype/index.html` (görünüm ve his için referans).
+
+## Oyun kuralı: "Yüz ya da Uç"
+
+- 6x6 gölet, köşelerde yaprak yok (32 yaprak).
+- Sırası gelen ördek ya **yüzer** (8 yönde 1 kare) ya da **uçar** (düz çizgide tam 3 kare, aradakilerin üstünden geçer).
+- Kalktığı yaprak batar, oraya bir daha basılamaz.
+- Rakibin üstüne konan raundu kazanır: **CUP!** Hamlesi kalmayan kaybeder.
+- 2 raunt alan maçı kazanır. İlk başlayan rastgele seçilir, sonra her rauntta değişir.
+- Ördekler merkeze göre simetrik başlar ve ilk hamlede birbirine ulaşamaz.
+- Hamle süresi 10 saniye. Süre dolarsa sunucu oynar; üst üste 3. kez dolarsa maç hükmen kaybedilir. Bağlantısı kopan oyuncu için de aynı kural geçerli.
+
+Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar ortalama 25 hamle sürdü, üçte biri CUP! ile bitti. Satrançtaki L hamlesinde ise çarpma hakkı hep tek oyuncuda kalıyordu.
+
+## Değişebilen ördek ve kozmetikler
+
+Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
+
+Ördek tek parça model değildir, yuvalardan oluşur:
+
+| Yuva | Ne değişir |
+|---|---|
+| `duck` | Ördeğin kendisi (başka bir ördek modeli) |
+| `color` | Gövde ve kanat rengi |
+| `hat` | Şapka |
+| `neck` | Boyun aksesuarı |
+| `splash` | CUP! efekti |
+
+- Liste `config/cosmetics.json` içindedir. Yeni eşya veya yeni yuva (örneğin uçuş izi) oraya eklenir, sunucu kodu değişmez.
+- Sunucu seçimi listeden doğrular ve iki oyuncunun görünümünü maç bilgisiyle gönderir.
+- **Her ördek modelinin uyması gereken şartlar:**
+  - Bağlantı noktaları: `socket_hat`, `socket_neck`.
+  - Malzeme adları: `body`, `wing` (renk bunlara uygulanır).
+  - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`.
+- Şapkalar bir kez yapılır, bu şartlara uyan her ördeğe takılır. Büyük kafalı bir ördek için ölçek, bağlantı noktasında ayarlanır.
+
+## Yaklaşımlar
+
+**Motor**
+- **Godot 4.7 (seçildi):** `pirateria-godot` ile aynı araçlar. Sahne dosyaları metin olduğu için depoda okunup değiştirilebilir.
+- Unity: hazır 3D paketi çok, ama projede yeni bir araç seti demek.
+- Flutter: 3D için uygun değil, elendi.
+
+**Reklam ve satın alma (Godot)**
+- Ödüllü reklam: [Poing Studios AdMob](https://github.com/poingstudios/godot-admob-plugin), Android ve iOS.
+- Satın alma: [godot-iap](https://store.godotengine.org/asset/hyodotdev/godot-iap/), Google Play Billing ve StoreKit 2. Eklenti iOS 17 ve üstünü istiyor.
+- Sunucu doğrulaması: `pirateria-godot` içindeki `purchase` ve `admob` paketleri örnek alınır.
+- **Erken kontrol:** oyunun kalanı yapılmadan önce ikisi gerçek bir Android telefonda ve iPhone'da test ürünü ve test reklamıyla denenir. Takılırsa motor kararı o noktada yeniden konuşulur.
+
+**Canlı bağlantı**
+- **HTTP yayını (SSE) + POST (seçildi):** sunucu her değişiklikte maçın tam halini gönderir. Kopan oyuncu yeniden bağlanınca kaldığı yerden görür. Go'nun standart kütüphanesi yeter.
+- WebSocket: sıra tabanlı oyunda ek fayda getirmiyor, bir bağımlılık ekliyor.
+
+## Sunucu
+
+- Kurallar `internal/duel` içinde, dış dünyaya dokunmaz.
+- Odalar ve süreler `internal/match`, HTTP `internal/api`.
+- Son sözü sunucu söyler; uygulama yalnızca niyet gönderir (`seq` + hedef kare).
+
+| Çağrı | İş |
+|---|---|
+| `POST /v1/guests` | Misafir anahtarı verir |
+| `GET /v1/cosmetics` | Kozmetik listesi |
+| `POST /v1/rooms` | Oda açar; `bot` verilirse (`easy`, `medium`, `hard`) maç hemen başlar |
+| `POST /v1/rooms/{kod}/join` | Arkadaşın odasına girer |
+| `GET /v1/rooms/{kod}/stream` | Maçı canlı izler |
+| `POST /v1/rooms/{kod}/moves` | Hamle yapar |
+
+## Sıra
+
+1. ~~Sunucu: kurallar, bot, arkadaş odası, süre, yeniden bağlanma, kozmetik listesi~~
+2. Uygulama: 3D gölet, parçalı ördek, bota karşı maç; ardından gerçek telefonda reklam ve satın alma kontrolü
+3. Uygulamada arkadaşla maç
+4. Rastgele eşleşme (rakip çıkmazsa bot gelir ve bot olduğu yazar), kalıcı hesap ve veritabanı
+5. Kupa puanı, kozmetik mağazası, ödüllü reklam, ses, yayın
+
+İlk sürümde yok: sohbet, klan, bölümler, boss, özel güçler.

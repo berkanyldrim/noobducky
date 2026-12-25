@@ -1,0 +1,15 @@
+{
+  "slots": ["duck", "color", "hat", "neck", "splash"],
+  "default": {"duck": "classic", "color": "yellow", "hat": "propeller", "neck": "scarf_blue", "splash": "water"},
+  "items": [
+    {"id": "classic", "slot": "duck", "starter": true, "name": {"tr": "Klasik Ördek", "en": "Classic Duck"}},
+    {"id": "yellow", "slot": "color", "starter": true, "name": {"tr": "Sarı", "en": "Yellow"}, "body": "#ffc91f", "wing": "#ffb300"},
+    {"id": "white", "slot": "color", "starter": true, "name": {"tr": "Beyaz", "en": "White"}, "body": "#ffffff", "wing": "#e3edf2"},
+    {"id": "none", "slot": "hat", "starter": true, "name": {"tr": "Şapkasız", "en": "No Hat"}},
+    {"id": "propeller", "slot": "hat", "starter": true, "name": {"tr": "Pervaneli Şapka", "en": "Propeller Cap"}},
+    {"id": "straw", "slot": "hat", "starter": true, "name": {"tr": "Hasır Şapka", "en": "Straw Hat"}},
+    {"id": "scarf_blue", "slot": "neck", "starter": true, "name": {"tr": "Mavi Fular", "en": "Blue Scarf"}},
+    {"id": "scarf_red", "slot": "neck", "starter": true, "name": {"tr": "Kırmızı Fular", "en": "Red Scarf"}},
+    {"id": "water", "slot": "splash", "starter": true, "name": {"tr": "Su Sıçraması", "en": "Water Splash"}}
+  ]
+}
