@@ -1,11 +1,12 @@
 {
-  "slots": ["duck", "color", "hat", "neck", "splash", "theme", "versus"],
-  "default": {"duck": "classic", "color": "yellow", "hat": "propeller", "neck": "scarf_blue", "splash": "dust", "theme": "sun", "versus": "rays"},
+  "slots": ["chicken", "color", "hat", "neck", "splash", "theme", "versus"],
+  "default": {"chicken": "classic", "color": "white", "hat": "none", "neck": "scarf_blue", "splash": "dust", "theme": "sun", "versus": "rays"},
   "earn": {"win": 20, "loss": 8, "day": 300},
   "items": [
-    {"id": "classic", "slot": "duck", "starter": true, "name": {"tr": "Klasik Ördek", "en": "Classic Duck"}},
-    {"id": "yellow", "slot": "color", "starter": true, "name": {"tr": "Sarı", "en": "Yellow"}, "body": "#ffc91f", "wing": "#ffb300"},
+    {"id": "classic", "slot": "chicken", "starter": true, "name": {"tr": "Klasik Tavuk", "en": "Classic Chicken"}},
     {"id": "white", "slot": "color", "starter": true, "name": {"tr": "Beyaz", "en": "White"}, "body": "#ffffff", "wing": "#e3edf2"},
+    {"id": "yellow", "slot": "color", "starter": true, "name": {"tr": "Sarı", "en": "Yellow"}, "body": "#ffc91f", "wing": "#ffb300"},
+    {"id": "brown", "slot": "color", "starter": true, "name": {"tr": "Kahverengi", "en": "Brown"}, "body": "#d08a4c", "wing": "#a9622f"},
     {"id": "pink", "slot": "color", "price": 300, "currency": "crumbs", "name": {"tr": "Pembe", "en": "Pink"}, "body": "#ff9ec4", "wing": "#f77fae"},
     {"id": "mint", "slot": "color", "price": 300, "currency": "crumbs", "name": {"tr": "Nane", "en": "Mint"}, "body": "#86e3bd", "wing": "#5fcfa3"},
     {"id": "sky", "slot": "color", "price": 450, "currency": "crumbs", "name": {"tr": "Gök Mavisi", "en": "Sky Blue"}, "body": "#7cc8ff", "wing": "#55aef0"},

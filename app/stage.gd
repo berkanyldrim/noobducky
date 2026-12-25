@@ -7,7 +7,7 @@ const WINNER := Vector3(-.95, .57, .1)
 const LOSER := Vector3(1.2, .27, .1)
 
 var _names: Array[Label3D] = []
-var _winner: Duck
+var _winner: Chicken
 var _now := 0.0
 
 
@@ -29,14 +29,14 @@ func use_font(font: Font) -> void:
 		l.font = font
 
 
-func open(ducks: Array[Duck], winner: int, names: Array[String], still: bool) -> void:
+func open(chickens: Array[Chicken], winner: int, names: Array[String], still: bool) -> void:
 	show()
-	_winner = ducks[winner]
+	_winner = chickens[winner]
 	for i in 2:
-		var duck := ducks[winner if i == 0 else 1 - winner]
-		duck.stand([WINNER, LOSER][i])
-		duck.facing = [.2, -.35][i]
-		duck.act("win" if i == 0 else "sad")
+		var chicken := chickens[winner if i == 0 else 1 - winner]
+		chicken.stand([WINNER, LOSER][i])
+		chicken.facing = [.2, -.35][i]
+		chicken.act("win" if i == 0 else "sad")
 		_names[i].text = names[winner if i == 0 else 1 - winner]
 	$Model/confetti.emitting = not still
 	_now = 0

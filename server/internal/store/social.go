@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var ErrMismatch = errors.New("store: that is not the duck's name")
+var ErrMismatch = errors.New("store: that is not the chicken's name")
 
 // Said is one line of a reported chat.
 type Said struct {

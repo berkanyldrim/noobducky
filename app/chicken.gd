@@ -1,8 +1,8 @@
-class_name Duck
+class_name Chicken
 extends Node3D
-## A duck put together from a loadout: one item per slot of cosmetics.json.
+## A chicken put together from a loadout: one item per slot of cosmetics.json.
 ## A new item is a scene at res://cosmetics/<slot>/<id>.scn plus its line in the
-## catalog; docs/DESIGN.md lists what a duck model must contain.
+## catalog; docs/DESIGN.md lists what a chicken model must contain.
 
 const REST := .06 ## height on a leaf
 
@@ -25,15 +25,25 @@ static func scene_path(slot: String, id: String) -> String:
 	return "res://cosmetics/%s/%s.scn" % [slot, id]
 
 
-## Slots left out get the default item.
+## A loadout with the default item in every slot that is left out, or that holds
+## something this version does not know: an old save, or a rival's newer app.
+static func outfit(loadout: Dictionary) -> Dictionary:
+	var on: Dictionary = catalog()["default"].duplicate()
+	for item in catalog().items:
+		if loadout.get(item.slot) == item.id:
+			on[item.slot] = item.id
+	return on
+
+
 func wear(loadout: Dictionary) -> void:
 	for c in get_children():
 		c.free()
-	var on: Dictionary = catalog()["default"].merged(loadout, true)
-	var model: Node3D = load(scene_path("duck", on.duck)).instantiate()
+	var on := outfit(loadout)
+	var model: Node3D = load(scene_path("chicken", on.chicken)).instantiate()
 	add_child(model)
 	_anim = model.find_child("AnimationPlayer")
 	_anim.playback_default_blend_time = .1
+	model.find_child("comb").visible = on.hat == "none" # a hat covers it
 	for slot in ["hat", "neck"]:
 		if on[slot] != "none":
 			model.find_child("socket_" + slot).add_child(load(scene_path(slot, on[slot])).instantiate())

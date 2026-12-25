@@ -1,9 +1,10 @@
 class_name Board
 extends Node3D
-## The wooden board, its tiles and the marks on them.
+## The wooden board, its tiles, the eggs left on them and the marks.
 
 const FALL_TIME := .9
 const GROUND := -.35 ## height of the lawn around it
+const EGG := 1.25 ## size
 const STEP := Color(1.7, 1.7, 1.7) ## above 1 it glows
 const LEAP := Color(2.0, 1.4, .1)
 const HIT := Color(2.2, .25, .16)
@@ -15,6 +16,7 @@ var _marks: Array[Node3D] = []
 
 class Tile:
 	var node: MeshInstance3D
+	var egg: Node3D
 	var speed := 0.0
 	var gone := false
 	var going := 1.0 ## how far it has fallen, 0 to 1
@@ -39,6 +41,10 @@ func _ready() -> void:
 		tile.node.material_override = _skins[(cell + cell / Duel.SIZE) % 2]
 		tile.node.position = at(cell)
 		add_child(tile.node)
+		tile.egg = load("res://models/egg.scn").instantiate()
+		tile.egg.rotation.y = cell * 2.4
+		tile.egg.position.y = .06
+		tile.node.add_child(tile.egg)
 		_tiles[cell] = tile
 	_make_marks()
 
@@ -50,7 +56,7 @@ func tint(colors: Array) -> void:
 
 
 func _make_marks() -> void:
-	for i in 10: # the most moves a duck can have
+	for i in 10: # the most moves a chicken can have
 		var mark := Node3D.new()
 		mark.hide()
 		add_child(mark)
@@ -64,7 +70,7 @@ func _make_marks() -> void:
 		dot.height = .02
 		var paint := StandardMaterial3D.new()
 		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var ghost := paint.duplicate() # shows through a duck standing in front
+		var ghost := paint.duplicate() # shows through a chicken standing in front
 		ghost.albedo_color = Color(1, 1, 1, .4)
 		ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		ghost.no_depth_test = true
@@ -85,12 +91,25 @@ func _part(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, size 
 
 
 ## Shows a new round.
+## shortcut: a tile the king broke comes back with an egg when an online match is
+## joined again, let the server list the broken ones if that ever confuses anyone.
 func reset(duel: Duel) -> void:
 	for cell in Duel.CELLS:
 		if _tiles[cell]:
-			_tiles[cell].gone = duel.is_sunk(cell)
+			_tiles[cell].gone = false
+			_tiles[cell].egg.visible = duel.is_blocked(cell)
+			_tiles[cell].egg.scale = Vector3.ONE * EGG
 			_tiles[cell].going = 1.0
 			_tiles[cell].speed = randf_range(.2, .6)
+
+
+## The chicken that leaves lays an egg, and nobody can go there any more.
+func lay(cell: int) -> void:
+	var egg := _tiles[cell].egg
+	egg.show()
+	egg.scale = Vector3.ONE * .1
+	create_tween().tween_property(egg, "scale", Vector3.ONE * EGG, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tiles[cell].speed = -1.2
 
 
 ## The tile breaks loose and falls into the dark.
@@ -113,7 +132,7 @@ func shock(where: Vector3, strength := 1.0) -> void:
 				tile.speed -= 1.6 * strength * exp(-d)
 
 
-## Marks where the duck can go. An empty list hides the marks.
+## Marks where the chicken can go. An empty list hides the marks.
 func mark(from: int, rival: int, cells: PackedInt32Array) -> void:
 	for i in _marks.size():
 		var m := _marks[i]

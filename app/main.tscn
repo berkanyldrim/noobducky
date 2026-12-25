@@ -290,12 +290,12 @@ theme_override_constants/separation = 14
 [node name="Swim" type="Label" parent="Panels/Low/Key/Row"]
 theme_override_colors/font_color = Color(1.0, 1.0, 1.0, 1)
 theme_override_font_sizes/font_size = 15
-text = "○ Adım: 1 kare"
+text = "○ Yürü: 1 kare"
 
 [node name="Fly" type="Label" parent="Panels/Low/Key/Row"]
 theme_override_colors/font_color = Color(1.0, 0.824, 0.122, 1)
 theme_override_font_sizes/font_size = 15
-text = "○ Zıpla: düz 3 kare"
+text = "○ Uç: düz 3 kare"
 
 [node name="Hit" type="Label" parent="Panels/Low/Key/Row"]
 theme_override_colors/font_color = Color(1.0, 0.42, 0.38, 1)

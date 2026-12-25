@@ -1,7 +1,7 @@
 class_name Talk
 extends Control
 ## What the players say to each other in a match: emotes and texts pop up over
-## their ducks, and the chat sheet lists the texts. Nothing of it is kept.
+## their chickens, and the chat sheet lists the texts. Nothing of it is kept.
 
 signal emote(id: String)
 signal text(line: String)
@@ -11,7 +11,7 @@ signal report ## also blocks
 const EMOTES := {"hi": "Selam", "laugh": "Gülmek", "love": "Bayıldım", "wow": "Vay canına", "cool": "Havalı", "sleepy": "Uykum geldi", "cry": "Ağlamak", "angry": "Kızgın"} ## as on the server
 const SHOWN_MS := 3500
 
-var ducks: Array[Duck] = []
+var chickens: Array[Chicken] = []
 var _seen := -1 ## the last line shown; -1 before the first state of a match
 var _until: Array[int] = [0, 0]
 var _unread := false
@@ -155,7 +155,7 @@ func _process(_dt: float) -> void:
 		var b := _bubbles[i]
 		b.visible = Time.get_ticks_msec() < _until[i] and not %Chat.visible
 		if b.visible:
-			var head := get_viewport().get_camera_3d().unproject_position(ducks[i].position + Vector3.UP * 1.25)
+			var head := get_viewport().get_camera_3d().unproject_position(chickens[i].position + Vector3.UP * 1.25)
 			b.position = head - Vector2(b.size.x / 2, b.size.y)
 	if _bubbles[0].visible and _bubbles[1].visible and _bubbles[0].get_rect().intersects(_bubbles[1].get_rect()):
 		var right := 0 if _bubbles[0].position.x > _bubbles[1].position.x else 1

@@ -15,7 +15,7 @@ func TestCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := c.Dress(Loadout{"hat": "straw"}, nil)
-	if err != nil || got["hat"] != "straw" || got["duck"] != c.Default["duck"] || c.Default["hat"] == "straw" {
+	if err != nil || got["hat"] != "straw" || got["chicken"] != c.Default["chicken"] || c.Default["hat"] == "straw" {
 		t.Fatalf("%v %v", got, err)
 	}
 	for _, bad := range []Loadout{{"hat": "crown"}, {"neck": "straw"}, {"cape": "none"}} {

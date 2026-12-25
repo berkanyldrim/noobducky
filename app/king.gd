@@ -1,6 +1,6 @@
 class_name King
 extends Node3D
-## The frog king who gets in the way of both ducks, and the marks that show
+## The frog king who gets in the way of both chickens, and the marks that show
 ## where it will jump next. Its rules are in duel.gd.
 
 const JUMP := .75 ## seconds in the air
@@ -48,7 +48,7 @@ func _mark(mesh: Mesh, paint: Material) -> MeshInstance3D:
 	m.mesh = mesh
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.top_level = true # stays on its leaf while the king moves
+	m.top_level = true # stays on its tile while the king moves
 	add_child(m)
 	return m
 
@@ -60,7 +60,7 @@ func follow(duel: Duel) -> void:
 		return
 	if _path:
 		_path.kill()
-	position = Board.at(duel.king) + Vector3.UP * Duck.REST
+	position = Board.at(duel.king) + Vector3.UP * Chicken.REST
 	aim(duel)
 
 
@@ -85,7 +85,7 @@ func aim(duel: Duel) -> void:
 
 func jump(to: Vector3) -> void:
 	var from := position
-	to.y = Duck.REST
+	to.y = Chicken.REST
 	_path = create_tween()
 	_path.tween_method(func(k: float) -> void:
 		position = from.lerp(to, k) + Vector3.UP * 5.2 * k * (1 - k), 0.0, 1.0, JUMP)

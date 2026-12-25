@@ -1,6 +1,6 @@
 class_name Versus
 extends Control
-## The two ducks face each other while the server counts down to the match.
+## The two chickens face each other while the server counts down to the match.
 ## Each half shows the background its player chose, so the rival sees it too.
 
 var _ends := 0
@@ -47,7 +47,7 @@ func open(players: Array, ranked: bool, ms: int) -> void:
 		for l in ["Name", "Place", "Rank"]:
 			box.get_node(l).add_theme_color_override("font_color", Color(item.ink))
 			box.get_node(l).add_theme_color_override("font_outline_color", Color(0, 0, 0, .45) if Color(item.ink).v > .9 else Color(1, 1, 1, .6))
-		box.get_node("Face").draw_duck(p.loadout)
+		box.get_node("Face").draw_chicken(p.loadout)
 		box.get_node("Name").text = p.name
 		box.get_node("Place").text = "Dünya sıralaması: %d." % p.place if p.has("place") else ""
 		box.get_node("Rank").visible = ranked and p.has("rank")

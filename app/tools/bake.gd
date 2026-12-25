@@ -6,7 +6,7 @@ extends SceneTree
 const HALF := 3.45 ## half the board's width
 const FPS := 30.0
 const UPSIDE_DOWN := 3 * PI ## a turn and a half, so that fall ends where wet begins
-const HIP := -.15 ## height of the classic duck's legs in its body
+const HIP := -.15 ## height of the classic chicken's legs in its body
 
 var ball: Mesh
 var tex := {} ## the textures, by name
@@ -14,17 +14,18 @@ var tex := {} ## the textures, by name
 
 func _init() -> void:
 	seed(7)
-	for d in ["cosmetics/duck", "cosmetics/hat", "cosmetics/neck", "cosmetics/splash", "models"]:
+	for d in ["cosmetics/chicken", "cosmetics/hat", "cosmetics/neck", "cosmetics/splash", "models"]:
 		DirAccess.make_dir_recursive_absolute("res://" + d)
 	bake_textures()
 	ball = sphere(1, 24, 12)
-	bake_duck()
+	bake_chicken()
 	bake_hats()
 	for s in [["scarf_blue", "2673d9"], ["scarf_red", "ee3f3f"]]:
 		bake_scarf(s[0], s[1])
 	bake_dust()
 	bake_stars()
 	bake_board()
+	bake_egg()
 	bake_garden()
 	bake_shafts()
 	bake_king()
@@ -314,39 +315,45 @@ func blob(f: Callable, seg := 48) -> ArrayMesh:
 	return st.commit()
 
 
-# ---- the classic duck ----
+# ---- the classic chicken ----
 
-func bake_duck() -> void:
-	var skin := soft(textured(mat("ffc91f", .5, "body"), Vector2(3, 2), "feathers_n", .28), "3a2204", .22)
-	var wing_mat := soft(textured(mat("ffb300", .5, "wing"), Vector2(1, 1), "feathers_n", .6), "3a1c02", .22)
-	var orange := soft(mat("ff8a1c", .3), "3a1002", .15)
+func bake_chicken() -> void:
+	var skin := soft(textured(mat("ffffff", .55, "body"), Vector2(3, 2), "feathers_n", .28), "302a28", .22)
+	var wing_mat := soft(textured(mat("e3edf2", .55, "wing"), Vector2(1, 1), "feathers_n", .6), "2a2a30", .22)
+	var orange := soft(mat("ff9a1f", .35), "3a1002", .15)
+	var red := soft(mat("ea3636", .45), "4a0808", .3)
 	var pink := mat("ff9a9a", .8)
 	pink.albedo_color.a = .75
 	pink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Round in front, with a back that rises into the tail.
 	var body_mesh := blob(func(p: Vector3) -> float: return smin(
-		smin(ell(p, Vector3.ZERO, Vector3(.35, .29, .42)), ell(p, Vector3(0, .05, .17), Vector3(.3, .28, .27)), .15),
-		cone(p, Vector3(0, .08, -.3), Vector3(0, .33, -.58), .16, .035), .2))
-	var head_mesh := blob(func(p: Vector3) -> float: return smin(
-		smin(ell(p, Vector3(0, .02, 0), Vector3(.31, .3, .3)), ell(p, Vector3(0, -.09, .05), Vector3(.3, .2, .25)), .1),
-		cone(p, Vector3(0, .25, -.05), Vector3(0, .4, -.14), .07, .025), .08))
-	var bill_mesh := blob(func(p: Vector3) -> float: return smin(
-		ell(p, Vector3(0, 0, .02), Vector3(.135, .05, .13)), ell(p, Vector3(0, .022, .11), Vector3(.125, .03, .07)), .06), 32)
+		smin(ell(p, Vector3.ZERO, Vector3(.35, .3, .38)), ell(p, Vector3(0, .06, .15), Vector3(.31, .29, .28)), .15),
+		cone(p, Vector3(0, .06, -.2), Vector3(0, .27, -.42), .2, .1), .2))
+	var head_mesh := blob(func(p: Vector3) -> float: return smin(ell(p, Vector3(0, .02, 0), Vector3(.3, .3, .29)), ell(p, Vector3(0, -.09, .04), Vector3(.29, .2, .25)), .1))
+	var plume := blob(func(p: Vector3) -> float: return smin(ell(p, Vector3.ZERO, Vector3(.05, .13, .09)), ell(p, Vector3(0, .1, -.03), Vector3(.045, .09, .075)), .05), 28)
+	var beak_mesh := blob(func(p: Vector3) -> float: return smin(ell(p, Vector3.ZERO, Vector3(.085, .055, .06)), cone(p, Vector3(0, .005, .02), Vector3(0, -.03, .14), .05, .012), .05), 32)
 	var wing_mesh := blob(func(p: Vector3) -> float: return smin(smin(
 		ell(p, Vector3(0, -.02, -.02), Vector3(.055, .15, .2)),
-		cone(p, Vector3(0, -.03, -.12), Vector3(0, .05, -.33), .07, .03), .1),
-		cone(p, Vector3(0, -.08, -.1), Vector3(0, -.07, -.27), .06, .03), .06), 36)
-	var foot_mesh := blob(func(p: Vector3) -> float: return smin(ell(p, Vector3(0, 0, .02), Vector3(.05, .025, .07)), smin(
-		cone(p, Vector3.ZERO, Vector3(.07, 0, .1), .03, .02), cone(p, Vector3.ZERO, Vector3(-.07, 0, .1), .03, .02), .04), .04), 24)
+		cone(p, Vector3(0, -.03, -.12), Vector3(0, .05, -.31), .07, .035), .1),
+		cone(p, Vector3(0, -.08, -.1), Vector3(0, -.08, -.26), .06, .035), .06), 36)
+	var toe := cylinder(.016, .024, .13, 10)
 
 	var root := group(null, "classic")
 	root.scale = Vector3.ONE * 1.12
 	var body := group(root, "body", Vector3(0, .29, 0))
 	add(body, body_mesh, skin)
+	for f in [[0, .36, -.47, 0, 1.15], [-.075, .31, -.44, .4, 1], [.075, .31, -.44, -.4, 1], [-.12, .22, -.4, .8, .8], [.12, .22, -.4, -.8, .8]]:
+		add(body, plume, wing_mat if f[0] else skin, Vector3(f[0], f[1], f[2]), Vector3.ONE * f[4], Vector3(-.5, 0, f[3]))
 	group(body, "socket_neck", Vector3(0, .255, .17))
 	var head := group(body, "head", Vector3(0, .5, .17))
 	add(head, head_mesh, skin)
-	add(head, bill_mesh, orange, Vector3(0, -.055, .33))
-	add(head, ball, mat("e06a08", .4), Vector3(0, -.1, .3), Vector3(.1, .03, .11), Vector3.ZERO, "jaw")
+	add(head, beak_mesh, orange, Vector3(0, -.02, .3))
+	add(head, ball, mat("e0740f", .4), Vector3(0, -.065, .295), Vector3(.055, .022, .075), Vector3.ZERO, "jaw")
+	for s: int in [-1, 1]:
+		add(head, ball, red, Vector3(s * .032, -.145, .275), Vector3(.034, .062, .028), Vector3(.15, 0, s * .15))
+	var comb := group(head, "comb", Vector3(0, .29, 0))
+	for c in [[-.02, .13, .078], [.055, .02, .1], [.03, -.1, .085], [-.03, -.19, .06]]:
+		add(comb, ball, red, Vector3(0, c[0], c[1]), Vector3(c[2] * .62, c[2] * 1.35, c[2] * 1.1))
 	group(head, "socket_hat", Vector3(0, .24, 0))
 	for s: int in [-1, 1]:
 		var side := "l" if s < 0 else "r"
@@ -354,7 +361,8 @@ func bake_duck() -> void:
 		add(wing, wing_mesh, wing_mat, Vector3(s * .03, -.03, -.05), Vector3.ONE, Vector3(0, 0, s * .22))
 		# Turns at the hip; the leg stays inside the body until a pose pushes it out.
 		var foot := group(body, "foot_" + side, Vector3(s * .13, HIP, .1))
-		add(foot, foot_mesh, orange, Vector3(0, -.12, 0))
+		for t in [[-.5, .055], [0, .065], [.5, .055], [PI, -.03]]:
+			add(foot, toe, orange, Vector3(sin(t[0]) * absf(t[1]), -.12, cos(t[0]) * absf(t[1])), Vector3(1, 1 if t[1] > 0 else .5, 1), Vector3(PI / 2, t[0], 0))
 		add(foot, cylinder(.022, .022, .16, 10), orange, Vector3(0, -.05, 0))
 		var eye := group(head, "eye_" + side, Vector3(s * .155, .06, .243))
 		eye.rotation.y = s * .5
@@ -369,7 +377,7 @@ func bake_duck() -> void:
 	var lib := AnimationLibrary.new()
 	player.add_animation_library("", lib)
 	# Each pose is a function of time; loops repeat a whole number of waves.
-	# hop and fly start with a .12 s crouch, while the duck is still on its leaf.
+	# hop and fly start with a .12 s crouch, while the chicken is still on its leaf.
 	lib.add_animation("idle", animate(4, true, func(t: float) -> Dictionary:
 		var b := sin(TAU * t / 2)
 		return {"q": .018 * b, "wing": .03 * b, "eye": .12 if fmod(t + .6, 2.7) < .13 else 1.0,
@@ -395,7 +403,7 @@ func bake_duck() -> void:
 		return {"y": .27 * absf(sin(TAU * t / 1.2)), "q": .12 * absf(sin(TAU * t / 1.2)) - .05, "wing": .8 + .6 * sin(TAU * t * 5), "jaw": .35 + .25 * sin(TAU * t * 2.5), "feet": .6}))
 	lib.add_animation("sad", animate(4, true, func(t: float) -> Dictionary:
 		return {"q": -.05 + .015 * sin(TAU * t / 2), "eye": .35, "head": Vector3(.3, .12 * sin(TAU * t / 4), 0)}))
-	save_scene(root, "cosmetics/duck/classic")
+	save_scene(root, "cosmetics/chicken/classic")
 
 
 ## legs (0 to 1) pushes the feet out and makes them big, kick swings them in turn, q is squash and stretch; the rest names a part and how far it has moved.
@@ -572,6 +580,22 @@ func bake_board() -> void:
 		add(root, pumpkin, textured(mat("ff8a24", .5), Vector2(2, 1), "rock_n", .2), Vector3(at.x, .24, at.z), Vector3.ONE * [1.0, .92, .95, 1.05][i], Vector3(0, i * 1.3, .06))
 		add(root, stem, mat("5f8f3a", .8), at + Vector3(.02, .32, 0), Vector3.ONE, Vector3(.1, 0, -.25))
 	save_scene(root, "models/frame")
+
+
+## An egg in a little nest: what a chicken leaves behind.
+func bake_egg() -> void:
+	var root := group(null, "egg")
+	var straw := soft(textured(mat("dfb052", .9), Vector2(8, 1), "rock_n", 1.4, "grain"), "4a3408")
+	add(root, torus(.2, .062, 30, 10), straw, Vector3(0, .045, 0), Vector3(1, .85, 1))
+	add(root, torus(.185, .045, 30, 8), straw, Vector3(0, .1, 0), Vector3.ONE, Vector3(.1, .5, .07))
+	var wisps := []
+	for i in 16:
+		var a := TAU * i / 16
+		wisps.append(place(Vector3(cos(a) * .235, .07, sin(a) * .235), Vector3(PI / 2 + randf_range(-.5, .5), -a + randf_range(-.7, .7), 0)))
+	add(root, merge(cylinder(.004, .009, .17, 5), wisps), straw)
+	var egg := blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.15 - .1 * clampf(p.y, -.05, .2), .2, .15 - .1 * clampf(p.y, -.05, .2))), 32)
+	add(root, egg, soft(mat("fff3dd", .35), "4a3626", .2), Vector3(0, .21, 0), Vector3.ONE, Vector3(.12, 0, .1))
+	save_scene(root, "models/egg")
 
 
 # ---- the garden ----

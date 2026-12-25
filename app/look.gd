@@ -60,7 +60,7 @@ static var _fonts := {} ## by theme; kept, because texts measured with one still
 
 static func of(loadout: Dictionary) -> String:
 	var id: String = loadout.get("theme", "")
-	return id if THEMES.has(id) else Duck.catalog()["default"].theme
+	return id if THEMES.has(id) else Chicken.catalog()["default"].theme
 
 
 static func home() -> PackedScene:
@@ -173,8 +173,8 @@ static func _grow(garden: Node3D, t: Dictionary) -> void:
 
 ## An unknown one, from a newer app, becomes the default.
 static func versus(loadout: Dictionary) -> Dictionary:
-	for id in [loadout.get("versus", ""), Duck.catalog()["default"].versus]:
-		for item in Duck.catalog().items:
+	for id in [loadout.get("versus", ""), Chicken.catalog()["default"].versus]:
+		for item in Chicken.catalog().items:
 			if item.slot == "versus" and item.id == id:
 				return item
 	return {}

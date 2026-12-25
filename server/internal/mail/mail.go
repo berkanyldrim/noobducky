@@ -33,7 +33,7 @@ const ignore = "Bunu sen istemediysen bu e-postayı yok say, hesabında bir şey
 
 // SignUp brings the code that opens a new account.
 func SignUp(to, code string, valid time.Duration) Mail {
-	return Mail{To: to, Subject: "Noob Ducky kayıt kodun", Hello: "Gölete hoş geldin!",
+	return Mail{To: to, Subject: "Noob Ducky kayıt kodun", Hello: "Çiftliğe hoş geldin!",
 		Text: "Hesabını açmak için bu kodu oyuna yaz:", Code: code,
 		After: fmt.Sprintf("Kod %d dakika geçerli. Kaydı sen istemediysen bu e-postayı yok say, hesap açılmaz.", int(valid.Minutes()))}
 }
@@ -115,7 +115,7 @@ func (s SMTP) Send(ctx context.Context, m Mail) error {
 	if err != nil {
 		return err
 	}
-	boundary := "duck-" + rand.Text()
+	boundary := "chicken-" + rand.Text()
 	msg := strings.Join([]string{
 		"From: " + s.From,
 		"To: " + m.To,

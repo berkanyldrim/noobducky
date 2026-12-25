@@ -7,7 +7,7 @@ signal snapshot(s: Dictionary) ## every state of the match being watched
 signal room_closed ## the watched match is gone
 
 const ACCOUNT := "user://account.json"
-const NOBODY := {"username": "", "name": "Ördek", "loadout": {}, "owned": [], "rank": {"league": "bronze", "points": 0, "goal": 100}, "played": 0, "won": 0, "place": 0, "crumbs": 0, "pearls": 0}
+const NOBODY := {"username": "", "name": "Tavuk", "loadout": {}, "owned": [], "rank": {"league": "bronze", "points": 0, "goal": 100}, "played": 0, "won": 0, "place": 0, "crumbs": 0, "pearls": 0}
 const LEAGUES := {
 	"bronze": ["Bronz", Color("c98a4b")],
 	"silver": ["Gümüş", Color("9fb0bd")],
@@ -38,6 +38,9 @@ func _ready() -> void:
 	if saved is Dictionary:
 		token = saved.token
 		profile.merge(saved.profile, true)
+		profile.loadout = Chicken.outfit(profile.loadout)
+		if not token and profile.name == "Ördek": # the default until 0.9.0
+			profile.name = NOBODY.name
 		unsent = saved.unsent
 		agreed = saved.get("agreed", false)
 

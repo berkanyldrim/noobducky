@@ -21,7 +21,7 @@ const (
 	betweenGap = 4 * time.Second
 	startWait  = 5 * time.Second // the players see each other
 	botPause   = 1600 * time.Millisecond
-	kingPause  = 1200 * time.Millisecond // the king's jump, shown after the duck's
+	kingPause  = 1200 * time.Millisecond // the king's jump, shown after the chicken's
 	joinWait   = 10 * time.Minute
 	seekWait   = 10 * time.Second // for a rival, before a bot sits down
 	afterEnd   = time.Minute
@@ -76,7 +76,7 @@ type Last struct {
 
 type Result struct {
 	Winner int    `json:"winner"`
-	Reason string `json:"reason"` // cup, stuck, boss or forfeit
+	Reason string `json:"reason"` // hit, stuck, boss or forfeit
 	// These come a moment after the end, in a snapshot of their own, by seat:
 	// where a ranked match left the players, and the crumbs they earned.
 	Ranks  *[2]league.Rank `json:"ranks,omitempty"`
@@ -87,7 +87,7 @@ type Result struct {
 type Boss struct {
 	At     int `json:"at"`
 	Target int `json:"target"` // 0: none
-	Wait   int `json:"wait"`   // duck moves until it jumps there
+	Wait   int `json:"wait"`   // chicken moves until it jumps there
 }
 
 // Snapshot is everything a client needs to draw the match, so one that
@@ -101,7 +101,7 @@ type Snapshot struct {
 	Players []Player  `json:"players"`
 	Score   [2]int    `json:"score"`
 	Round   int       `json:"round"`
-	Sunk    []int     `json:"sunk"`
+	Blocked []int     `json:"blocked"`
 	Pos     [2]int    `json:"pos"`
 	Turn    int       `json:"turn"`
 	Moves   [2][]int  `json:"moves"`
@@ -409,15 +409,15 @@ func (r *Room) publish() {
 
 func (r *Room) snapshot(seat int) Snapshot {
 	s := Snapshot{Code: r.code, Mode: r.mode, Seq: r.seq, You: seat, Phase: r.phase, Players: slices.Clone(r.players), Score: r.score,
-		Round: r.round, Sunk: []int{}, Pos: r.state.Pos, Turn: r.state.Turn, Moves: [2][]int{{}, {}}, Last: r.last, Result: r.result, due: r.due,
+		Round: r.round, Blocked: []int{}, Pos: r.state.Pos, Turn: r.state.Turn, Moves: [2][]int{{}, {}}, Last: r.last, Result: r.result, due: r.due,
 		Talk: []Line{}, Chat: r.chat(), Quiet: r.quiet}
 	if r.phase != Finished && !r.quiet {
 		s.Talk = append(s.Talk, r.talk...)
 	}
 	if r.round > 0 {
-		for c, sunk := range r.state.Sunk {
-			if sunk {
-				s.Sunk = append(s.Sunk, c)
+		for c, blocked := range r.state.Blocked {
+			if blocked {
+				s.Blocked = append(s.Blocked, c)
 			}
 		}
 		s.Moves = [2][]int{r.state.Moves(0), r.state.Moves(1)}

@@ -1,4 +1,4 @@
-// Package cosmetics reads the catalog of what a duck can wear. Items only
+// Package cosmetics reads the catalog of what a chicken can wear. Items only
 // change looks: nothing here may affect the rules.
 package cosmetics
 
