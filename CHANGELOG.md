@@ -25,3 +25,7 @@
 - A boss in matches with the bot, with friends and online, but not in ranked: the frog king shows where it will jump after both players have moved, and whoever stands there loses the round. The bots see it coming.
 - The duck became a chicken, with a comb, a new brown colour and emotes of its own; hats, scarves and colours carry over. It lays an egg on the tile it leaves, and nobody can go there. In the catalog the slot `duck` is now `chicken`, and in a match `sunk` is `blocked` and the reason `cup` is `hit`.
 - App: a wooden board on a farm takes the place of the pond, and a won match ends on a stage with stands, a crown and confetti. The water, its reflections and caustics are gone. A hit is "GÜM!", and the water splash became a dust cloud.
+- Three more bosses take turns with the frog king, one a round: the bull runs down a whole row or column, the mole comes up anywhere and is dangerous next to it too, and the crow drops two stones that break tiles. All show the tiles they will strike. In a match `boss` now holds `kind`, `at`, `goal`, `danger`, `wait` and `broken`.
+- App: an egg breaks on the loser's head on the stage, and on the board after a round lost for want of a move. A hat flies off first.
+- App: phones that turn the glow off to keep up no longer get a picture that is too bright, and a tile that a boss broke stays broken when a match is joined again.
+- App: in matches with the bot, the point goes to the winner when the boss catches the chicken that has just moved. It went to the loser.

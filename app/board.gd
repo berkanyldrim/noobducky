@@ -90,13 +90,11 @@ func _part(parent: Node3D, mesh: Mesh, mat: Material, pos := Vector3.ZERO, size 
 	return m
 
 
-## Shows a new round.
-## shortcut: a tile the king broke comes back with an egg when an online match is
-## joined again, let the server list the broken ones if that ever confuses anyone.
+## Shows a round.
 func reset(duel: Duel) -> void:
 	for cell in Duel.CELLS:
 		if _tiles[cell]:
-			_tiles[cell].gone = false
+			_tiles[cell].gone = duel.broken >> cell & 1
 			_tiles[cell].egg.visible = duel.is_blocked(cell)
 			_tiles[cell].egg.scale = Vector3.ONE * EGG
 			_tiles[cell].going = 1.0

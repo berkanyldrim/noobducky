@@ -56,11 +56,10 @@ func value(s State, me, depth, lo, hi int) int {
 	}
 	if depth == 0 {
 		v := len(s.Moves(me)) - len(s.Moves(1-me))
-		if s.King.Target != 0 { // a chicken on the target has moved already and waits for the king
-			switch s.King.Target {
-			case s.Pos[me]:
+		if waits := 1 - s.Turn; s.Boss.Wait == 1 && s.Boss.Danger>>s.Pos[waits]&1 == 1 { // it has moved already and will be struck
+			if waits == me {
 				v -= 500
-			case s.Pos[1-me]:
+			} else {
 				v += 500
 			}
 		}

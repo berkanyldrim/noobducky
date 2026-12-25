@@ -38,6 +38,7 @@ func open(chickens: Array[Chicken], winner: int, names: Array[String], still: bo
 		chicken.facing = [.2, -.35][i]
 		chicken.act("win" if i == 0 else "sad")
 		_names[i].text = names[winner if i == 0 else 1 - winner]
+	chickens[1 - winner].egg(1)
 	$Model/confetti.emitting = not still
 	_now = 0
 

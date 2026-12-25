@@ -21,7 +21,7 @@ const (
 	betweenGap = 4 * time.Second
 	startWait  = 5 * time.Second // the players see each other
 	botPause   = 1600 * time.Millisecond
-	kingPause  = 1200 * time.Millisecond // the king's jump, shown after the chicken's
+	bossPause  = 1200 * time.Millisecond // the boss's strike, shown after the chicken's move
 	joinWait   = 10 * time.Minute
 	seekWait   = 10 * time.Second // for a rival, before a bot sits down
 	afterEnd   = time.Minute
@@ -83,11 +83,14 @@ type Result struct {
 	Earned *[2]int         `json:"earned,omitempty"`
 }
 
-// Boss is the king on the board, in every mode but ranked.
+// Boss is in the way in every mode but ranked.
 type Boss struct {
-	At     int `json:"at"`
-	Target int `json:"target"` // 0: none
-	Wait   int `json:"wait"`   // chicken moves until it jumps there
+	Kind   duel.Kind `json:"kind"`
+	At     int       `json:"at"` // 0: not on the board
+	Goal   int       `json:"goal"`
+	Danger []int     `json:"danger"` // empty while it has nothing to strike
+	Wait   int       `json:"wait"`   // chicken moves until it strikes
+	Broken []int     `json:"broken"` // the blocked tiles without an egg
 }
 
 // Snapshot is everything a client needs to draw the match, so one that
@@ -128,6 +131,7 @@ type Room struct {
 	seq     int
 	round   int
 	first   int
+	boss    int // the first round's, less one; each round has the next
 	score   [2]int
 	missed  [2]int
 	last    *Last
@@ -144,7 +148,7 @@ type Room struct {
 func newRoom(h *Hub, code string, m Mode, host Player) *Room {
 	r := &Room{hub: h, code: code, mode: m, players: []Player{host}, phase: Waiting,
 		rng: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))}
-	r.first = r.rng.IntN(2)
+	r.first, r.boss = r.rng.IntN(2), r.rng.IntN(len(duel.Bosses))
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if m == Online || m == Ranked {
@@ -269,7 +273,7 @@ func (r *Room) startRound() {
 	r.state = duel.New(r.rng, r.first)
 	r.first = 1 - r.first
 	if r.mode != Ranked {
-		r.state.Crown(r.rng)
+		r.state.Enter(duel.Bosses[(r.boss+r.round)%len(duel.Bosses)], r.rng)
 	}
 	r.phase, r.last, r.result = Playing, nil, nil
 	r.nextTurn(0)
@@ -309,15 +313,15 @@ func (r *Room) mustPlay(l duel.Level, auto bool) {
 
 func (r *Room) play(to int, auto bool) error {
 	seat := r.state.Turn
-	from, king := r.state.Pos[seat], r.state.King.At
+	from, aimed := r.state.Pos[seat], r.state.Boss.Danger
 	if err := r.state.Play(to); err != nil {
 		return err
 	}
 	r.last = &Last{Seat: seat, From: from, To: to, Auto: auto}
 	if r.state.Reason == "" {
 		var pause time.Duration
-		if r.state.King.At != king {
-			pause = kingPause
+		if r.state.Boss.Danger != aimed {
+			pause = bossPause
 		}
 		r.state.Aim(r.rng)
 		r.nextTurn(pause)
@@ -421,11 +425,22 @@ func (r *Room) snapshot(seat int) Snapshot {
 			}
 		}
 		s.Moves = [2][]int{r.state.Moves(0), r.state.Moves(1)}
-		if k := r.state.King; k.At != 0 {
-			s.Boss = &Boss{k.At, k.Target, k.Wait}
+		if b := r.state.Boss; b.Kind != "" {
+			s.Boss = &Boss{b.Kind, b.At, b.Goal, cells(b.Danger), b.Wait, cells(r.state.Broken)}
 		}
 	}
 	return s
+}
+
+// cells lists the bits that are set.
+func cells(mask uint64) []int {
+	out := []int{}
+	for c := range duel.Cells {
+		if mask>>c&1 == 1 {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // Stamp sets the time left as of now; call it right before sending.

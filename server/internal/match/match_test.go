@@ -42,12 +42,14 @@ func TestFriendMatch(t *testing.T) {
 		h := newHub()
 		r, a, _ := open(t, h)
 		id := [2]string{"a", "b"}
+		var kinds [2]duel.Kind // of this round and the last: they differ
 		s := <-a
 		for s.Phase != Finished {
 			if s.Phase == Playing {
-				if s.Boss == nil || slices.Contains(s.Moves[s.Turn], s.Boss.At) {
+				if s.Boss == nil || slices.Contains(s.Moves[s.Turn], s.Boss.At) || s.Boss.Kind == kinds[1-s.Round%2] {
 					t.Fatalf("boss %+v, moves %v", s.Boss, s.Moves)
 				}
+				kinds[s.Round%2] = s.Boss.Kind
 				if err := r.Move(id[1-s.Turn], s.Seq, s.Moves[s.Turn][0]); !errors.Is(err, ErrStale) {
 					t.Fatalf("moved out of turn: %v", err)
 				}
