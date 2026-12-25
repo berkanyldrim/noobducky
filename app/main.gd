@@ -31,6 +31,7 @@ func _ready() -> void:
 		add_child(duck)
 		duck.wear(look)
 		ducks.append(duck)
+		[%MyFace, %RivalFace][ducks.size() - 1].draw_duck(look)
 	for b: Button in %Levels.get_children():
 		b.pressed.connect(start_match.bind(b.name.to_lower()))
 	%Next.pressed.connect(start_round)
@@ -204,7 +205,7 @@ func show_state() -> void:
 	for i in 2:
 		var panel: PanelContainer = [%Me, %Rival][i]
 		panel.theme_type_variation = "SeatOn" if not duel.reason and duel.turn == i else "Seat"
-		panel.get_node("Box/Moves").text = "%d hamle var" % duel.moves(i).size()
+		panel.get_node("Row/Box/Moves").text = "%d hamle" % duel.moves(i).size()
 	%Next.visible = over
 	%Next.text = "Yeni maç" if score.max() == WINS else "Sonraki raunt"
 	if over:
