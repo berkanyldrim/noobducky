@@ -5,10 +5,16 @@ extends Control
 
 signal play_bot
 signal look_changed(loadout: Dictionary)
+signal preview(loadout: Dictionary) ## of the VS screen
 
 const SLOTS := {"duck": "Ördek", "color": "Renk", "hat": "Şapka", "neck": "Boyun", "splash": "CUP!"} ## what the duck wears
 const PROBLEMS := {
 	"offline": "Sunucuya ulaşılamadı. Bota karşı internetsiz oynayabilirsin.",
+	"not_open": "Online oyun henüz açılmadı. Şimdilik bota karşı oynayabilirsin.",
+	"no_provider": "Google ve Apple ile giriş henüz açılmadı, yakında buradan girebileceksin.",
+	"no_google": "Telefonunda Google hesabı bulunamadı.",
+	"google_failed": "Google ile giriş olmadı, tekrar dene.",
+	"bad_sign_in": "Giriş doğrulanamadı, tekrar dene.",
 	"signed_out": "Oturumun kapandı, yeniden giriş yap.",
 	"too_many": "Çok fazla deneme oldu, biraz bekleyip tekrar dene.",
 	"no_mail": "Şu an e-posta gönderemiyoruz, sonra tekrar dene.",
@@ -32,8 +38,9 @@ const PROBLEMS := {
 
 ## What the account sheet asks for at each step, and what it does then.
 const STEPS := {
-	"signup": {"title": "Kayıt ol", "hint": "Online oynamak için bir hesap aç. E-postana bir kod göndereceğiz.", "fields": ["Email"], "go": "Kod gönder", "left": ["Hesabım var", "login"]},
+	"signup": {"title": "Kayıt ol", "hint": "Online oynamak için bir hesap aç.", "fields": ["Email"], "go": "Kod gönder", "left": ["Hesabım var", "login"]},
 	"register": {"title": "Kaydı tamamla", "hint": "%s adresine gelen kodu yaz. Rakiplerin ördeğinin adını görür.", "fields": ["MailCode", "Username", "ProfileName", "Password"], "go": "Hesabı aç"},
+	"names": {"title": "Kaydı tamamla", "hint": "Rakiplerin ördeğinin adını görür.", "fields": ["Username", "ProfileName"], "go": "Hesabı aç"},
 	"login": {"title": "Giriş yap", "hint": "", "fields": ["Email", "Password"], "go": "Giriş yap", "left": ["Kayıt ol", "signup"], "right": ["Şifremi unuttum", "forgot"]},
 	"forgot": {"title": "Şifremi unuttum", "hint": "Hesabının e-postasını yaz, yeni şifre için kod gönderelim.", "fields": ["Email"], "go": "Kod gönder", "left": ["Giriş yap", "login"]},
 	"reset": {"title": "Yeni şifre", "hint": "%s adresinde bir hesap varsa kod gönderdik. Kodu ve yeni şifreni yaz.", "fields": ["MailCode", "Password"], "go": "Şifreyi değiştir"},
@@ -43,6 +50,7 @@ const RESEND_MS := 60_000 ## the server sends no second code before
 
 var _wearing := {}
 var _step := ""
+var _proof := {} ## who Google says a new player is, until the names are chosen
 var _offer := {} ## the item chosen in the shop
 var _then := Callable() ## what the player wanted before having to sign in
 var _code_sent := 0
@@ -77,6 +85,8 @@ func _ready() -> void:
 	%Left.pressed.connect(func() -> void: _account_step(STEPS[_step].left[1]))
 	%Right.pressed.connect(_account_right)
 	%AccountBack.pressed.connect(back)
+	%Google.pressed.connect(_google)
+	%Apple.pressed.connect(func() -> void: say(PROBLEMS.no_provider)) # shortcut: needs Apple's IDs, and on Android a web page of ours
 	for field in ["Email", "MailCode", "Username", "ProfileName", "Password"]:
 		get_node("%" + field).text_submitted.connect(func(_t: String) -> void: _account_go())
 	%Cancel.pressed.connect(back)
@@ -212,7 +222,7 @@ func join(code: String) -> void:
 
 
 func enter(mode: String, path: String, body: Dictionary) -> void:
-	if Online.url and not Online.token:
+	if not Online.token:
 		sign_in_first(enter.bind(mode, path, body))
 		return
 	_asking += 1
@@ -302,7 +312,6 @@ func open_profile() -> void:
 	%Duck.text = "Ördeğinin adı: " + p.username
 	%Duck.visible = p.username != ""
 	%Account.text = "Çıkış yap" if Online.token else "Giriş yap ya da kayıt ol"
-	%Account.visible = Online.url != ""
 	%Blocks.visible = Online.token != ""
 	%Delete.visible = Online.token != ""
 	%Stats.text = "%d maç · %d galibiyet" % [p.played, p.won]
@@ -400,7 +409,8 @@ func _add_tile(item: Dictionary, one: ButtonGroup) -> void:
 	tile.pressed.connect(func() -> void:
 		say("")
 		_try_on(item)
-		_draw_wardrobe())
+		_draw_wardrobe()
+		_preview(item))
 
 
 func _save_profile() -> void:
@@ -449,6 +459,12 @@ func _choose(item: Dictionary) -> void:
 	_offer = item
 	look_changed.emit(Online.profile.loadout.merged({item.slot: item.id}, true))
 	_draw_offer()
+	_preview(item)
+
+
+func _preview(item: Dictionary) -> void:
+	if item.slot == "versus":
+		preview.emit(Online.profile.loadout.merged({"versus": item.id}, true))
 
 
 ## Balances, prices, and what the button does for the chosen item.
@@ -468,7 +484,7 @@ func _draw_offer() -> void:
 	var how := "Online maçı kazanan %d, kaybeden %d Ekmek kırıntısı alır. Günde en çok %d." % [earn.win, earn.loss, earn.day]
 	var worn: bool = Duck.catalog()["default"].merged(p.loadout, true)[_offer.slot] == _offer.id
 	var short := int(_offer.price - p[_offer.currency])
-	%ShopNote.text = "%s: VS ekranında senin yarında görünür." % _offer.name.tr if _offer.slot == "versus" else how
+	%ShopNote.text = "%s: maç başlarken VS ekranında senin yarında görünür." % _offer.name.tr if _offer.slot == "versus" else how
 	%Buy.disabled = false
 	if _owns(_offer):
 		%Buy.text = "Kullanıyorsun" if worn else "Kullan"
@@ -523,6 +539,7 @@ func _account_step(step: String) -> void:
 	%MailCode.text = ""
 	if step == "delete":
 		%Username.text = ""
+	%Others.visible = step in ["signup", "login"]
 	for field in ["Email", "MailCode", "Username", "ProfileName", "Password"]:
 		get_node("%" + field).visible = field in s.fields
 	%AccountGo.text = s.go
@@ -551,6 +568,8 @@ func _account_go() -> void:
 			_sign_in("login", {"email": email, "password": %Password.text})
 		"register":
 			_sign_in("register", {"email": email, "code": %MailCode.text, "password": %Password.text, "username": %Username.text.strip_edges(), "name": %ProfileName.text.strip_edges()})
+		"names":
+			_sign_in("with/google", _proof.merged({"username": %Username.text.strip_edges(), "name": %ProfileName.text.strip_edges()}))
 		"delete":
 			_erase()
 		"reset":
@@ -587,12 +606,31 @@ func _send_code(purpose: String, next: String) -> void:
 	_account_step(next)
 
 
+func _google() -> void:
+	if %AccountGo.disabled:
+		return
+	%AccountGo.disabled = true
+	say("")
+	var proof := await Online.ask_google()
+	%AccountGo.disabled = false
+	if not %AccountSheet.visible or proof.get("error") == "cancelled":
+		return
+	if proof.has("error"):
+		say(PROBLEMS[proof.error])
+	else:
+		_sign_in("with/google", proof)
+
+
 func _sign_in(how: String, body: Dictionary) -> void:
 	if %AccountGo.disabled:
 		return
 	%AccountGo.disabled = true
 	var wrong := await Online.sign_in(how, body)
 	%AccountGo.disabled = false
+	if wrong == "sign_up_needed" and %AccountSheet.visible:
+		_proof = body
+		_account_step("names")
+		return
 	if wrong:
 		if %AccountSheet.visible:
 			say(PROBLEMS.get(wrong, "Bir sorun oldu, tekrar dene."))
@@ -609,7 +647,7 @@ func _sign_in(how: String, body: Dictionary) -> void:
 # ---- leaderboard ----
 
 func open_leaderboard() -> void:
-	if Online.url and not Online.token:
+	if not Online.token:
 		sign_in_first(open_leaderboard)
 		return
 	_open_board("Dünya sıralaması")

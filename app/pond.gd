@@ -4,9 +4,9 @@ extends Node3D
 
 const RIPPLES := 10
 const SINK_TIME := 1.1
-const SWIM := Color("ffffff")
-const FLY := Color("ffd21f")
-const HIT := Color("ff3b30")
+const SWIM := Color(1.7, 1.7, 1.7) ## above 1 it glows
+const FLY := Color(2.0, 1.4, .1)
+const HIT := Color(2.2, .25, .16)
 const SKINS := ["ffffff", "e6ffd8", "fff7cf"] ## three shades of leaf
 
 var now := 0.0

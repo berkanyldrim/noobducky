@@ -63,7 +63,7 @@ static func league_color(rank: Dictionary) -> Color:
 ## status 0 means that the server was not reached.
 func ask(method: HTTPClient.Method, path: String, body: Variant = null) -> Dictionary:
 	if not url:
-		return {"status": 0, "body": {}}
+		return {"status": 0, "body": {"error": "not_open"}}
 	var http := HTTPRequest.new()
 	http.timeout = 10
 	add_child(http)
@@ -115,7 +115,7 @@ func sign_in(how: String, body: Dictionary) -> String:
 	if res.status != 200:
 		return res.body.get("error", "offline")
 	token = res.body.token
-	if how == "register": # the new account keeps the look chosen before it
+	if body.has("name"): # a new account keeps the look chosen before it
 		profile.name = body.name
 		unsent = true
 	else:
@@ -123,6 +123,21 @@ func sign_in(how: String, body: Dictionary) -> String:
 	_save()
 	await sync()
 	return ""
+
+
+## Opens Google's window. Returns what the server needs to know the player by,
+## or what went wrong.
+func ask_google() -> Dictionary:
+	var client: String = ProjectSettings.get_setting("noobducky/google_client_id", "")
+	if not client or not Engine.has_singleton("AndroidRuntime"):
+		return {"error": "no_provider"} # shortcut: the iPhone needs a plugin of its own, add it with the iOS build
+	var nonce := Crypto.new().generate_random_bytes(16).hex_encode()
+	var google: JavaClass = Engine.get_singleton("JavaClassWrapper").wrap("com.berkanyldrim.noobducky.GoogleSignIn")
+	google.start(Engine.get_singleton("AndroidRuntime").getActivity(), client, nonce.sha256_text())
+	while google.answer() == "":
+		await get_tree().process_frame
+	var answer: String = google.answer()
+	return {"id_token": answer.trim_prefix("ok:"), "nonce": nonce} if answer.begins_with("ok:") else {"error": answer}
 
 
 func send_code(email: String, purpose: String) -> String:

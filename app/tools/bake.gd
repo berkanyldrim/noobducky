@@ -9,12 +9,14 @@ const UPSIDE_DOWN := 3 * PI ## a turn and a half, so that fall ends where wet be
 const HIP := -.15 ## height of the classic duck's legs in its body
 
 var ball: Mesh
+var tex := {} ## the textures, by name
 
 
 func _init() -> void:
 	seed(7)
 	for d in ["cosmetics/duck", "cosmetics/hat", "cosmetics/neck", "cosmetics/splash", "models"]:
 		DirAccess.make_dir_recursive_absolute("res://" + d)
+	bake_textures()
 	ball = sphere(1, 24, 12)
 	bake_duck()
 	bake_hats()
@@ -25,7 +27,110 @@ func _init() -> void:
 	bake_leaf()
 	bake_lotus()
 	bake_garden()
+	bake_shafts()
 	quit()
+
+
+# ---- textures: small, seamless, made from noise ----
+
+const PIXELS := 256
+
+
+func bake_textures() -> void:
+	var rough := noise(FastNoiseLite.TYPE_SIMPLEX, .02, 4)
+	var fine := noise(FastNoiseLite.TYPE_SIMPLEX, .06, 3)
+	keep("rock_n", bumps(rough, 7))
+	keep("waves_n", bumps(noise(FastNoiseLite.TYPE_SIMPLEX, .012, 2), 10))
+	keep("grain", draw(func(x: int, y: int) -> float: return .76 + .24 * fine.get_pixel(x, y).r))
+	# Rows of rounded feathers, each row shifted by half a feather.
+	keep("feathers_n", bumps(draw(func(x: int, y: int) -> float: return scales(x, y, 8, 8) * .8 + .2 * fine.get_pixel(x, y).r), 5))
+	keep("shingles_n", bumps(draw(func(x: int, y: int) -> float: return scales(x, y, 4, 4)), 9))
+	keep("shingles", draw(func(x: int, y: int) -> float: return .55 + .45 * smoothstep(0, .6, scales(x, y, 4, 4)) - .1 * fine.get_pixel(x, y).r))
+	var planks := draw(func(x: int, y: int) -> float:
+		return smoothstep(0, .07, 1 - absf(2 * fmod(y / 64.0, 1) - 1)) * (.72 + .28 * fine.get_pixel(x / 8, y).r))
+	keep("planks", draw(func(x: int, y: int) -> float: return .45 + .55 * planks.get_pixel(x, y).r))
+	keep("planks_n", bumps(planks, 6))
+	# Light through water: thin bright lines where the borders of random cells meet.
+	var slow := noise(FastNoiseLite.TYPE_SIMPLEX, .012, 1)
+	var seeds := []
+	for i in 34:
+		seeds.append(Vector2(randf(), randf()))
+	keep("caustics", draw(func(x: int, y: int) -> float:
+		var a := 9.0
+		var b := 9.0
+		var bend := Vector2(slow.get_pixel(x, y).r, slow.get_pixel(y, x).r)
+		for s: Vector2 in seeds:
+			var d := (Vector2(x, y) / PIXELS + bend * .12 - s).posmod(1)
+			var l := Vector2(minf(d.x, 1 - d.x), minf(d.y, 1 - d.y)).length()
+			b = clampf(l, a, b)
+			a = minf(a, l)
+		return pow(1 - smoothstep(0, .045, b - a), 2)))
+
+
+func noise(type: FastNoiseLite.NoiseType, frequency: float, octaves: int) -> Image:
+	var n := FastNoiseLite.new()
+	n.noise_type = type
+	n.frequency = frequency
+	n.fractal_octaves = octaves
+	return n.get_seamless_image(PIXELS, PIXELS)
+
+
+func draw(height: Callable) -> Image:
+	var image := Image.create_empty(PIXELS, PIXELS, false, Image.FORMAT_L8)
+	for y in PIXELS:
+		for x in PIXELS:
+			var v: float = height.call(x, y)
+			image.set_pixel(x, y, Color(v, v, v))
+	return image
+
+
+## Height of overlapping round scales, highest at the free end of each.
+func scales(x: int, y: int, across: int, down: int) -> float:
+	var v := float(y) * down / PIXELS
+	var row := floori(v)
+	v -= row
+	var u := fposmod(float(x) * across / PIXELS + .5 * posmod(row, 2), 1) * 2 - 1
+	# The round end of the row above lies over the start of this one.
+	return (1 + v) / 2 if v < sqrt(1 - u * u) else v / 2
+
+
+func bumps(height: Image, strength: float) -> Image:
+	var image: Image = height.duplicate()
+	image.convert(Image.FORMAT_RGBA8)
+	image.bump_map_to_normal_map(strength)
+	image.convert(Image.FORMAT_RGB8)
+	return image
+
+
+func keep(called: String, image: Image) -> void:
+	image.generate_mipmaps(called.ends_with("_n"))
+	var t := ImageTexture.create_from_image(image)
+	store(t, "models/%s.res" % called)
+	t.take_over_path("res://models/%s.res" % called)
+	tex[called] = t
+
+
+## Gives a material a surface: how often the texture repeats, how deep the bumps are.
+func textured(m: StandardMaterial3D, repeat: Vector2, bump: String, depth: float, color := "") -> StandardMaterial3D:
+	m.uv1_scale = Vector3(repeat.x, repeat.y, 1)
+	m.normal_enabled = true
+	m.normal_texture = tex[bump]
+	m.normal_scale = depth
+	if color:
+		m.albedo_texture = tex[color]
+	return m
+
+
+## Light that shines through thin or soft things. The real thing, subsurface
+## scattering, is not in the Compatibility renderer.
+func soft(m: StandardMaterial3D, through: String, rim := .0) -> StandardMaterial3D:
+	m.backlight_enabled = true
+	m.backlight = Color(through)
+	if rim:
+		m.rim_enabled = true
+		m.rim = rim
+		m.rim_tint = .7
+	return m
 
 
 # ---- helpers ----
@@ -127,6 +232,13 @@ func place(at: Vector3, turn := Vector3.ZERO, size := Vector3.ONE) -> Transform3
 	return Transform3D(Basis.from_euler(turn, EULER_ORDER_XYZ) * Basis.from_scale(size), at)
 
 
+## Layer 2 is what the water reflects, see mirror.gd.
+func reflected(root: Node3D) -> void:
+	for n: VisualInstance3D in root.find_children("*", "VisualInstance3D", true, false):
+		if not n.name in ["grass", "flowers", "flower_hearts", "ground"]:
+			n.layers = 3
+
+
 ## One mesh from many copies, so they cost one draw call.
 func merge(mesh: Mesh, spots: Array) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -217,17 +329,19 @@ func blob(f: Callable, seg := 48) -> ArrayMesh:
 				f.call(p + Vector3(e, 0, 0)) - f.call(p - Vector3(e, 0, 0)),
 				f.call(p + Vector3(0, e, 0)) - f.call(p - Vector3(0, e, 0)),
 				f.call(p + Vector3(0, 0, e)) - f.call(p - Vector3(0, 0, e))).normalized())
+			st.set_uv(Vector2(float(s) / seg, float(r) / rings))
 			st.add_vertex(p)
 	grid(st, rings, seg)
+	st.generate_tangents()
 	return st.commit()
 
 
 # ---- the classic duck ----
 
 func bake_duck() -> void:
-	var skin := mat("ffc91f", .42, "body")
-	var wing_mat := mat("ffb300", .45, "wing")
-	var orange := mat("ff8a1c", .35)
+	var skin := soft(textured(mat("ffc91f", .5, "body"), Vector2(3, 2), "feathers_n", .28), "3a2204", .22)
+	var wing_mat := soft(textured(mat("ffb300", .5, "wing"), Vector2(1, 1), "feathers_n", .6), "3a1c02", .22)
+	var orange := soft(mat("ff8a1c", .3), "3a1002", .15)
 	var pink := mat("ff9a9a", .8)
 	pink.albedo_color.a = .75
 	pink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -356,7 +470,7 @@ func bake_hats() -> void:
 	hat.rotation_order = EULER_ORDER_XYZ
 	hat.rotation = Vector3(-.3, 0, .1)
 	hat.scale = Vector3.ONE * .88
-	var straw := mat("f0c766", .85)
+	var straw := soft(mat("f0c766", .85), "6a4a10")
 	straw.cull_mode = BaseMaterial3D.CULL_DISABLED
 	add(hat, lathe([[.0, .2], [.09, .2], [.15, .17], [.175, .08], [.18, 0], [.27, -.02], [.36, .015], [.36, 0], [.27, -.045], [.17, -.03]].map(
 		func(p: Array) -> Vector2: return Vector2(p[0], p[1]))), straw)
@@ -365,7 +479,7 @@ func bake_hats() -> void:
 
 
 func bake_scarf(id: String, color: String) -> void:
-	var cloth := mat(color, .75)
+	var cloth := soft(textured(mat(color, .8), Vector2(5, 1), "rock_n", .5), Color(color).darkened(.6).to_html(false), .3)
 	var root := group(null, id)
 	add(root, torus(.215, .062), cloth, Vector3.ZERO, Vector3.ONE, Vector3(-.18 + .36, 0, 0))
 	add(root, ball, cloth, Vector3(.17, -.105, .19), Vector3(.05, .1, .035), Vector3(0, 0, .35))
@@ -438,8 +552,8 @@ func bake_stars() -> void:
 # ---- the pond ----
 
 func bake_leaf() -> void:
-	const RINGS := 12
-	const SEG := 72
+	const RINGS := 8
+	const SEG := 54
 	const GAP := .3
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -451,31 +565,34 @@ func bake_leaf() -> void:
 			var rad := .455 * f * (1 + .018 * sin(a * 9)) * (.93 + edge * 2.3 if edge < .03 else 1.0)
 			var vein := pow(maxf(0, cos(a * 5.5)), 40) if f > .12 else 0.0
 			var under := r > RINGS
-			var c := Color("86cf48").lerp(Color("3f9f3a"), f * .85).lerp(Color("c2ec7a"), vein * .75)
+			var c := Color("6fbf3a").lerp(Color("2f8f36"), f * .85).lerp(Color("a8dd62"), vein * .75)
 			if f > .93:
-				c = c.lerp(Color("c2ec7a"), .35)
+				c = c.lerp(Color("a8dd62"), .4)
 			st.set_color(Color("2c7d3a") if under else c)
-			var y := -.03 if under else .035 + .055 * pow(f, 5) + .012 * sin(a * 4) * f * f + vein * .008
+			var y := .015 if under else .035 + .055 * pow(f, 5) + .012 * sin(a * 4) * f * f + vein * .008
+			st.set_uv(Vector2(cos(a), sin(a)) * rad)
 			st.add_vertex(Vector3(cos(a) * rad * (.97 if under else 1.0), y, sin(a) * rad * (.97 if under else 1.0)))
 	grid(st, RINGS + 1, SEG)
 	st.generate_normals()
+	st.generate_tangents()
 	var m := st.commit()
-	var skin := tinted(.5)
+	var skin := soft(textured(tinted(.42), Vector2(1.6, 1.6), "rock_n", .35, "grain"), "16300a", .1)
 	skin.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.surface_set_material(0, skin)
 	store(m, "models/leaf.res")
 
 
 func bake_lotus() -> void:
-	var petal := blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.075, .17, .03)), 14)
+	var petal := blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.075, .17, .03)), 10)
 	var spots := []
 	for layer in [[8, 1.02, 0], [7, .62, .4], [5, .28, .8]]:
 		for k in layer[0]:
 			spots.append(Transform3D(Basis(Vector3.UP, TAU * k / layer[0] + layer[2])) * place(Vector3(0, 0, .05), Vector3(layer[1], 0, 0)) * place(Vector3(0, .16, 0)))
 	for c in [["pink", "ff9fcb"], ["white", "fff3fa"]]:
 		var root := group(null, "lotus_" + c[0])
-		add(root, merge(petal, spots), mat(c[1], .5))
+		add(root, merge(petal, spots), soft(mat(c[1], .5), "8a3a5a" if c[0] == "pink" else "7a6a72", .25))
 		add(root, ball, mat("ffd23f"), Vector3(0, .09, 0), Vector3.ONE * .055)
+		reflected(root)
 		save_scene(root, "models/lotus_" + c[0])
 
 
@@ -484,7 +601,7 @@ func bake_lotus() -> void:
 func bake_garden() -> void:
 	var root := group(null, "garden")
 	bake_ground(root)
-	var stone := blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.3, .21, .25)) + .018 * sin(p.x * 13) * cos(p.z * 11), 20)
+	var stone := blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.3, .21, .25)) + .018 * sin(p.x * 13) * cos(p.z * 11), 16)
 	var spots := []
 	var last := Vector2(99, 99)
 	for i in 136:
@@ -494,20 +611,19 @@ func bake_garden() -> void:
 		if p.distance_to(last) > .46 and (spots.size() < 9 or p.distance_to(Vector2(HALF + .13, 0)) > .4):
 			last = p
 			spots.append(place(Vector3(p.x, .1, p.y), Vector3(randf() * .2, randf() * TAU, randf() * .2), Vector3.ONE * randf_range(.85, 1.2)))
-	scatter(root, "stones", stone, tinted(.85), spots, ["c4b9a2", "9da3a3", "d6c7a4", "aca698"])
+	scatter(root, "stones", stone, textured(tinted(.8), Vector2(2, 1), "rock_n", 1.1, "grain"), spots, ["c4b9a2", "9da3a3", "d6c7a4", "aca698"])
 
 	var blades := []
 	for p in around(420, .45):
 		for j in 3:
-			blades.append(place(p + Vector3(randf_range(-.09, .09), .22, randf_range(-.09, .09)), Vector3(randf_range(-.4, .4), randf() * TAU, randf_range(-.4, .4)), Vector3.ONE * randf_range(.6, 1.2)))
-	scatter(root, "grass", cylinder(0, .035, .24, 4), tinted(.9), blades, ["7ccb48", "8ad657", "6fbd3f"], false)
+			blades.append(place(p + Vector3(randf_range(-.09, .09), .1, randf_range(-.09, .09)), Vector3(randf_range(-.4, .4), randf() * TAU, randf_range(-.4, .4)), Vector3.ONE * randf_range(.6, 1.2)))
+	scatter(root, "grass", blade(), soft(foliage(tinted(.9)), "3a5a10"), blades, ["7ccb48", "8ad657", "6fbd3f"], false)
 	var petals := blob(func(p: Vector3) -> float:
-		return maxf(Vector2(p.x, p.z).length() - .1 * (.72 + .28 * absf(cos(atan2(p.z, p.x) * 2.5))), absf(p.y) - .02) * .7, 30)
+		return maxf(Vector2(p.x, p.z).length() - .1 * (.72 + .28 * absf(cos(atan2(p.z, p.x) * 2.5))), absf(p.y) - .02) * .7, 16)
 	var flowers := around(70, .6).map(func(p: Vector3) -> Transform3D: return place(p + Vector3(0, .24, 0), Vector3(randf() * .4, randf() * TAU, randf() * .3), Vector3.ONE * randf_range(.8, 1.3)))
 	scatter(root, "flowers", petals, tinted(.7), flowers, ["ffffff", "ff8fc0", "ffe25a", "b99bff"], false)
-	scatter(root, "flower_hearts", sphere(.035, 10, 6), tinted(.6), flowers.map(func(t: Transform3D) -> Transform3D: return t.translated_local(Vector3(0, .02, 0))), ["ffc61a"], false)
+	scatter(root, "flower_hearts", sphere(.035, 8, 4), tinted(.6), flowers.map(func(t: Transform3D) -> Transform3D: return t.translated_local(Vector3(0, .02, 0))), ["ffc61a"], false)
 
-	var puff := blob(func(p: Vector3) -> float: return p.length() - .94 - .035 * sin(p.x * 5 + 1) * sin(p.y * 5) * sin(p.z * 5), 30)
 	const GREENS := ["4fae3c", "66c246", "3f9c40", "7fd050"]
 	var puffs := []
 	var tones := []
@@ -521,8 +637,8 @@ func bake_garden() -> void:
 		for b in [[0, .45, 0, .7], [.55, .3, .2, .5], [-.55, .32, .1, .52], [.1, .25, .5, .45]]:
 			puffs.append(place(Vector3(t[0] + b[0] * t[2], b[1] * t[2], t[1] + b[2] * t[2]), Vector3.ZERO, Vector3.ONE * b[3] * t[2]))
 			tones.append(GREENS[(t[3] + int(b[3] > .6)) % 4])
-	scatter(root, "leaves", puff, tinted(.85), puffs, tones)
-	add(root, merge(cylinder(.16, .26, 1.5, 12), trunks), mat("9a6238", .9))
+	scatter(root, "leaves", bush(), soft(foliage(tinted(.7)), "4a5a18"), puffs, tones)
+	add(root, merge(cylinder(.16, .26, 1.5, 12), trunks), textured(mat("9a6238", .9), Vector2(3, 1), "rock_n", 1.4, "grain"))
 	bake_house(root)
 
 	var stems := []
@@ -534,7 +650,27 @@ func bake_garden() -> void:
 			tips.append(reed * place(Vector3(0, 1.02, 0), Vector3.ZERO, Vector3(.055, .15, .055)))
 	add(root, merge(cylinder(.018, .026, 1, 6), stems), mat("58a83c", .8, "reed"))
 	add(root, merge(sphere(1, 12, 8), tips), mat("8a5128", .8))
+	reflected(root)
 	save_scene(root, "models/garden")
+
+
+## Beams of light that come down over the pond from where the sun stands.
+func bake_shafts() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in [[-3.4, -4.2, 1.1], [-1.6, -4.8, .7], [.4, -4.4, 1.5], [2.7, -4.9, .8], [-2.3, -2.2, .9], [1.6, -1.8, 1.2]]:
+		var foot := Vector3(b[0], -.1, b[1])
+		var top := foot + Vector3(-2.6, 6, 0)
+		var wide := Vector3(b[2], 0, 0)
+		for k: int in [0, 1, 2, 2, 1, 3]:
+			st.set_color(Color(fposmod(b[0] * .37, 1), 0, 0))
+			st.set_uv(Vector2(k % 2, 1 - k / 2))
+			st.add_vertex([foot, foot + wide, top, top + wide * .7][k])
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/shafts.gdshader")
+	var mesh := st.commit()
+	mesh.surface_set_material(0, m)
+	store(mesh, "models/shafts.res")
 
 
 ## n spots on the grass, at least d from the water.
@@ -545,6 +681,54 @@ func around(n: int, d: float) -> Array:
 		if maxf(absf(p.x), absf(p.z)) > HALF + d:
 			out.append(p)
 	return out
+
+
+## A clump of leaves round a dark heart. Their normals point away from the
+## middle, so the whole clump is lit like one soft shape.
+func bush() -> ArrayMesh:
+	const LEAVES := 170
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var heart := sphere(.8, 12, 6).get_mesh_arrays()
+	for i: int in heart[Mesh.ARRAY_INDEX]:
+		var p: Vector3 = heart[Mesh.ARRAY_VERTEX][i]
+		st.set_color(Color.WHITE * lerpf(.35, .6, p.y / 1.6 + .5))
+		st.set_normal(p.normalized())
+		st.add_vertex(p)
+	for i in LEAVES:
+		var y := 1 - 2 * (i + .5) / LEAVES
+		var out := Vector3(cos(i * 2.39996) * sqrt(1 - y * y), y, sin(i * 2.39996) * sqrt(1 - y * y))
+		var side := out.cross(Vector3(randf() - .5, randf() * .6 - .9, randf() - .5)).normalized()
+		var tip := side.cross(out).normalized() # hangs down a little, like shingles
+		if tip.y > 0:
+			tip = -tip
+		var size := randf_range(.2, .3)
+		var base := out * randf_range(.78, .92) - tip * size * .5
+		var shade := lerpf(.55, 1.0, y * .5 + .5) * randf_range(.86, 1.08)
+		var points := [base, base + tip * size * .55 + side * size * .42 + out * .05, base + tip * size * 1.25 + out * .1, base + tip * size * .55 - side * size * .42 + out * .05]
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			st.set_color(Color.WHITE * shade * (.72 if k == 0 else 1.0))
+			st.set_normal((out + side * (.35 if k == 1 else -.35 if k == 3 else 0.0)).normalized())
+			st.add_vertex(points[k])
+	return st.commit()
+
+
+## A blade of grass, dark at the root.
+func blade() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var points := [Vector3(-.03, 0, 0), Vector3(.03, 0, 0), Vector3(-.022, .14, .02), Vector3(.022, .14, .02), Vector3(0, .28, .075)]
+	for k: int in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
+		st.set_color(Color.WHITE * lerpf(.6, 1.1, points[k].y / .28))
+		st.set_normal(Vector3.UP)
+		st.add_vertex(points[k])
+	return st.commit()
+
+
+func foliage(m: StandardMaterial3D) -> StandardMaterial3D:
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.metallic_specular = .05 # no white sheen on leaves
+	return m
 
 
 func bake_ground(root: Node3D) -> void:
@@ -565,25 +749,54 @@ func bake_ground(root: Node3D) -> void:
 	grid(st, 1, edge.size() - 1)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/grass.gdshader")
-	add(root, st.commit(), m).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.set_shader_parameter("grain", tex.grain)
+	add(root, st.commit(), m, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, "ground").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func bake_house(root: Node3D) -> void:
 	var h := group(root, "house", Vector3(0, .1, -5.35))
-	var wood := mat("ffd9a0", .8, "wall")
+	var wood := planked(mat("ffd9a0", .8, "wall"), 1.1)
 	var dark := mat("5a3320", 1)
 	add(h, box(1.5, .95, 1), wood, Vector3(0, .5, 0))
 	var gable := PrismMesh.new()
 	gable.size = Vector3(1.5, .62, 1)
 	add(h, gable, wood, Vector3(0, 1.28, 0))
 	for s: int in [-1, 1]:
-		add(h, box(1.14, .1, 1.3), mat("e03a30", .6, "roof"), Vector3(s * .43, 1.29, .03), Vector3.ONE, Vector3(0, 0, -s * .69))
+		add(h, box(1.14, .1, 1.3), shingled(mat("e03a30", .6, "roof")), Vector3(s * .43, 1.29, .03), Vector3.ONE, Vector3(0, 0, -s * .69))
 	add(h, box(.54, .42, .02), dark, Vector3(0, .25, .5))
 	add(h, cylinder(.27, .27, .02, 24), dark, Vector3(0, .46, .5), Vector3.ONE, Vector3(PI / 2, 0, 0))
 	add(h, cylinder(.12, .12, .02, 20), mat("7fd3ee", .2), Vector3(0, 1.16, .5), Vector3.ONE, Vector3(PI / 2, 0, 0))
 	add(h, torus(.13, .035, 24, 10), mat("ffffff"), Vector3(0, 1.16, .51), Vector3.ONE, Vector3(PI / 2, 0, 0))
-	add(h, box(.62, .06, 1.15), mat("d99a58", .8), Vector3(0, .03, 1), Vector3.ONE, Vector3(.06, 0, 0))
+	add(h, box(.62, .06, 1.15), planked(mat("d99a58", .8), 2), Vector3(0, .03, 1), Vector3.ONE, Vector3(.06, 0, 0))
 	var steps := []
 	for i in 4:
 		steps.append(place(Vector3(0, .085 - i * .015, .62 + i * .26)))
 	add(h, merge(box(.62, .035, .05), steps), mat("b67a3e", .8))
+	# A low fence on both sides of the house and along the sides of the garden.
+	var posts := []
+	var rails := []
+	for run in [[Vector3(-4.7, 0, -4.7), Vector3(-1.5, 0, -5.3)], [Vector3(4.7, 0, -4.7), Vector3(1.5, 0, -5.3)], [Vector3(-4.75, 0, -4.7), Vector3(-4.85, 0, 1)], [Vector3(4.75, 0, -4.7), Vector3(4.85, 0, 1)]]:
+		var along: Vector3 = run[1] - run[0]
+		var parts := roundi(along.length() / .8)
+		for i in parts + 1:
+			posts.append(place(run[0] + along * i / parts + Vector3(0, .36, 0), Vector3(randf_range(-.06, .06), atan2(along.x, along.z), randf_range(-.06, .06))))
+		for i in parts:
+			for y in [.3, .52]:
+				rails.append(place(run[0] + along * (i + .5) / parts + Vector3(0, y, 0), Vector3(randf_range(-.04, .04), atan2(along.x, along.z), 0), Vector3(1, 1, along.length() / parts)))
+	add(root, merge(box(.1, .62, .1), posts), planked(mat("c98a52", .85), 1))
+	add(root, merge(box(.045, .075, 1.04), rails), planked(mat("dca066", .85), 1))
+
+
+## Boxes have no useful texture coordinates, so these are laid on from three sides.
+func planked(m: StandardMaterial3D, repeat: float) -> StandardMaterial3D:
+	textured(m, Vector2(repeat, repeat), "planks_n", .8, "planks")
+	m.uv1_scale = Vector3.ONE * repeat
+	m.uv1_triplanar = true
+	return m
+
+
+func shingled(m: StandardMaterial3D) -> StandardMaterial3D:
+	textured(m, Vector2.ONE, "shingles_n", 1.2, "shingles")
+	m.uv1_scale = Vector3.ONE * 1.5
+	m.uv1_triplanar = true
+	return m

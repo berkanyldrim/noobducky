@@ -102,6 +102,36 @@ corner_detail = 12
 [sub_resource type="StyleBoxFlat" id="Disc"]
 corner_detail = 12
 
+[sub_resource type="StyleBoxFlat" id="Google"]
+content_margin_left = 14.0
+content_margin_right = 14.0
+bg_color = Color(1, 1, 1, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.455, 0.467, 0.459, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+corner_detail = 12
+
+[sub_resource type="StyleBoxFlat" id="Apple"]
+content_margin_left = 14.0
+content_margin_right = 14.0
+bg_color = Color(0, 0, 0, 1)
+border_width_left = 0
+border_width_top = 0
+border_width_right = 0
+border_width_bottom = 0
+border_color = Color(0.455, 0.467, 0.459, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+corner_detail = 12
+
 [resource]
 default_font = SubResource("bold")
 default_font_size = 17
@@ -205,3 +235,39 @@ LineEdit/font_sizes/font_size = 19
 LineEdit/styles/normal = SubResource("Field")
 LineEdit/styles/focus = SubResource("none")
 ProgressBar/styles/background = SubResource("Track")
+Google/base_type = &"Button"
+Google/colors/font_color = Color(0.122, 0.122, 0.122, 1)
+Google/colors/font_hover_color = Color(0.122, 0.122, 0.122, 1)
+Google/colors/font_pressed_color = Color(0.122, 0.122, 0.122, 1)
+Google/colors/font_focus_color = Color(0.122, 0.122, 0.122, 1)
+Google/colors/font_hover_pressed_color = Color(0.122, 0.122, 0.122, 1)
+Google/colors/icon_normal_color = Color(1, 1, 1, 1)
+Google/colors/icon_hover_color = Color(1, 1, 1, 1)
+Google/colors/icon_pressed_color = Color(1, 1, 1, 1)
+Google/colors/icon_focus_color = Color(1, 1, 1, 1)
+Google/colors/icon_hover_pressed_color = Color(1, 1, 1, 1)
+Google/font_sizes/font_size = 17
+Google/styles/normal = SubResource("Google")
+Google/styles/hover = SubResource("Google")
+Google/styles/pressed = SubResource("Google")
+Google/styles/hover_pressed = SubResource("Google")
+Google/styles/disabled = SubResource("Google")
+Google/styles/focus = SubResource("none")
+Apple/base_type = &"Button"
+Apple/colors/font_color = Color(1, 1, 1, 1)
+Apple/colors/font_hover_color = Color(1, 1, 1, 1)
+Apple/colors/font_pressed_color = Color(1, 1, 1, 1)
+Apple/colors/font_focus_color = Color(1, 1, 1, 1)
+Apple/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+Apple/colors/icon_normal_color = Color(1, 1, 1, 1)
+Apple/colors/icon_hover_color = Color(1, 1, 1, 1)
+Apple/colors/icon_pressed_color = Color(1, 1, 1, 1)
+Apple/colors/icon_focus_color = Color(1, 1, 1, 1)
+Apple/colors/icon_hover_pressed_color = Color(1, 1, 1, 1)
+Apple/font_sizes/font_size = 17
+Apple/styles/normal = SubResource("Apple")
+Apple/styles/hover = SubResource("Apple")
+Apple/styles/pressed = SubResource("Apple")
+Apple/styles/hover_pressed = SubResource("Apple")
+Apple/styles/disabled = SubResource("Apple")
+Apple/styles/focus = SubResource("none")

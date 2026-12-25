@@ -27,4 +27,4 @@ godot --path app -s tools/bake.gd                 # modelleri yeniden üretir
 godot --headless --path app --install-android-build-template --export-debug Android build/noobducky.apk
 ```
 
-Uygulamanın bağlandığı adres `app/project.godot` içindeki `noobducky/server_url` ayarıdır. Boşken yalnızca bota karşı oynanır. Davet linklerinin adresi de budur; değişince Android sürümü yeniden çıkarılmalıdır.
+Uygulamanın bağlandığı adres `app/project.godot` içindeki `noobducky/server_url` ayarıdır. Boşken yalnızca bota karşı oynanır. Davet linklerinin adresi de budur; değişince Android sürümü yeniden çıkarılmalıdır. Google girişi için `noobducky/google_client_id` ayarına Google'ın web kimliği yazılır (bkz. `docs/DESIGN.md`).

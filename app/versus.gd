@@ -4,6 +4,7 @@ extends Control
 ## Each half shows the background its player chose, so the rival sees it too.
 
 var _ends := 0
+var _brief := false ## closes by itself or at a tap: no server waits behind it
 var _shown := -1
 
 
@@ -20,8 +21,21 @@ func _slope() -> void:
 	$Slope.queue_redraw()
 
 
+func _gui_input(event: InputEvent) -> void:
+	if _brief and event is InputEventMouseButton and event.pressed:
+		hide()
+
+
+## Without a server: before a match with the bot, and to show a background.
+func open_briefly(loadout: Dictionary, bot: Dictionary) -> void:
+	hide()
+	open([{"name": Online.profile.username if Online.profile.username else "Sen", "loadout": loadout}, {"name": "Bot", "loadout": bot}], false, 3000)
+	_brief = true
+
+
 ## players: the player first, as in a snapshot; ms: until the match starts.
 func open(players: Array, ranked: bool, ms: int) -> void:
+	_brief = false
 	_ends = Time.get_ticks_msec() + ms
 	if visible:
 		return # reconnected: only the clock changed
@@ -50,6 +64,8 @@ func _process(_dt: float) -> void:
 		for rect: ColorRect in [$Slope/Mine, $Theirs]:
 			Look.flow(rect, Time.get_ticks_msec() / 1000.0)
 	var left := maxi(0, ceili((_ends - Time.get_ticks_msec()) / 1000.0))
+	if _brief and left == 0:
+		hide()
 	if left == _shown:
 		return
 	_shown = left
