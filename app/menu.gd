@@ -78,11 +78,8 @@ func _ready() -> void:
 		else:
 			sign_in_first(Callable()))
 	%Effects.pressed.connect(func() -> void:
-		Sound.choose(not Sound.effects, Sound.music)
-		_draw_sounds())
-	%Music.pressed.connect(func() -> void:
-		Sound.choose(Sound.effects, not Sound.music)
-		_draw_sounds())
+		Sound.turn(not Sound.effects)
+		_draw_sound())
 	%Blocks.pressed.connect(open_blocks)
 	%Delete.pressed.connect(func() -> void:
 		show_sheet(%AccountSheet)
@@ -321,16 +318,15 @@ func open_profile() -> void:
 	%Blocks.visible = Online.token != ""
 	%Delete.visible = Online.token != ""
 	%Stats.text = "%d maç · %d galibiyet" % [p.played, p.won]
-	_draw_sounds()
+	_draw_sound()
 	_wearing = Chicken.catalog()["default"].merged(p.loadout, true)
 	%Dress.button_pressed = true
 	_draw_wardrobe()
 
 
-func _draw_sounds() -> void:
-	for b: Array in [[%Effects, "Sesler", Sound.effects], [%Music, "Müzik", Sound.music]]:
-		b[0].text = "%s: %s" % [b[1], "açık" if b[2] else "kapalı"]
-		b[0].icon = load("res://icons/sound.svg" if b[2] else "res://icons/sound_off.svg")
+func _draw_sound() -> void:
+	%Effects.text = "Sesler: açık" if Sound.effects else "Sesler: kapalı"
+	%Effects.icon = load("res://icons/sound.svg" if Sound.effects else "res://icons/sound_off.svg")
 
 
 func _owns(item: Dictionary) -> bool:

@@ -56,7 +56,7 @@ Tehlikeli kareye gidilebiliyorsa hamle işareti küçülür, mor çerçeve çevr
 
 ### Ses
 
-`app/sound.gd` çalar, dosyaları `python3 app/tools/sounds.py` üretir. Hayvan, kanat, vuruş ve taş sesleri bigsoundbank.com'daki CC0 kayıtlardan kesilir (liste `app/sounds/LICENSE.txt`); müzik, jenerikler ve arayüz sesleri kodla üretilir. Sesler ve müzik ayrı ayrı profildeki **Ayarlar** sekmesinden, ikisi birden maçtaki hoparlör düğmesinden kapatılır; seçim telefonda saklanır.
+`app/sound.gd` çalar, dosyaları `python3 app/tools/sounds.py` üretir. Hayvan, kanat, vuruş ve taş sesleri bigsoundbank.com'daki CC0 kayıtlardan kesilir (liste `app/sounds/LICENSE.txt`); kazanma ve kaybetme ezgileri ile arayüz sesleri kodla üretilir. Arka plan müziği yoktur (Beko, 2026-12-25). Ses profildeki **Ayarlar** sekmesinden ya da maçtaki hoparlör düğmesinden kapatılır; seçim telefonda saklanır.
 
 ### Kazanma sahnesi
 

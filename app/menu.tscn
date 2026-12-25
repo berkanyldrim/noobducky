@@ -134,18 +134,7 @@ theme_override_constants/v_separation = 6
 unique_name_in_owner = true
 visible = false
 
-[node name="Sounds" type="HBoxContainer" parent="Sheets/ProfileSheet/Box/Settings"]
-
-[node name="Effects" type="Button" parent="Sheets/ProfileSheet/Box/Settings/Sounds"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
-size_flags_horizontal = 3
-theme_type_variation = &"Plain"
-theme_override_font_sizes/font_size = 15
-theme_override_constants/icon_max_width = 20
-text = ""
-
-[node name="Music" type="Button" parent="Sheets/ProfileSheet/Box/Settings/Sounds"]
+[node name="Effects" type="Button" parent="Sheets/ProfileSheet/Box/Settings"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 size_flags_horizontal = 3

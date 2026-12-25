@@ -3,7 +3,7 @@
 Animals, wings, blows and stones are cut from recordings by Joseph Sardin,
 bigsoundbank.com, which are CC0; see sounds/LICENSE.txt. The rest is made here.
 """
-import os, subprocess, sys, urllib.request
+import os, subprocess, urllib.request
 import numpy as np
 
 RATE = 44100
@@ -58,23 +58,6 @@ def hz(note):
     return 440 * 2 ** ((note - 69) / 12)
 
 
-def pluck(note, length, bright=.5):
-    """A string: a burst of noise that goes round in a loop and gets softer."""
-    n = int(RATE / hz(note))
-    ring = rng.uniform(-1, 1, n)
-    for _ in range(int(3 / bright)):
-        ring = (ring + np.roll(ring, 1)) / 2
-    ring -= ring.mean()
-    rounds = []
-    for _ in range(int(length * RATE) // n + 3):
-        rounds.append(ring)
-        ring = .996 * (.5 * ring + .5 * np.roll(ring, 1))
-    x = np.concatenate(rounds)
-    real = RATE / (n + .5) # the loop is a whole number of samples long, so it is a little out of tune
-    x = np.interp(np.arange(int(length * RATE)) * hz(note) / real, np.arange(len(x)), x)
-    return edge(x / np.abs(x).max(), .001, .08)
-
-
 def bar(note, length=.9, hard=1.0):
     """A wooden bar, like a marimba's."""
     f, s = hz(note), t(length)
@@ -104,7 +87,7 @@ def mix(*layers):
     return x
 
 
-def save(name, x, loud, quality=4):
+def save(name, x, loud):
     """loud: how strong its loudest tenth of a second is, without the deep part that
     a phone's speaker cannot play, so that no sound jumps out."""
     n = RATE // 10
@@ -112,10 +95,9 @@ def save(name, x, loud, quality=4):
     wave[: int(220 * len(x) / RATE)] = 0
     now = np.sqrt(np.convolve(np.fft.irfft(wave, len(x)) ** 2, np.ones(n) / n, "same").max())
     x = np.tanh(x * loud / now * 1.1) / 1.1 # rounds off what is too strong
-    if name != "music":
-        x = edge(x, .001, .03)
+    x = edge(x, .001, .03)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-c:a", "libvorbis",
-        "-q:a", str(quality), "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", f"{OUT}/{name}.ogg"], input=x.astype(np.float32).tobytes(), check=True)
+        "-q:a", "4", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", f"{OUT}/{name}.ogg"], input=x.astype(np.float32).tobytes(), check=True)
     print(f"{name}: {len(x) / RATE:.2f} s")
 
 
@@ -157,47 +139,6 @@ def effects():
     save("lost", mix(*[(brass(n - 12, d, True), at, 1) for n, at, d in sad]), .11)
 
 
-# ---- the music ----
-
-def music():
-    """16 bars that loop: a ukulele, a bass, a marimba and a shaker."""
-    beat = 60 / 104
-    total = 64 * beat
-    x = np.zeros(int(round(total * RATE)))
-
-    def play(sound, at, loud):
-        i = (int(at * beat * RATE) + np.arange(len(sound))) % len(x) # what rings past the end is heard at the start
-        np.add.at(x, i, sound * loud)
-
-    chords = {"G": [67, 62, 71, 74], "Em": [67, 64, 71, 76], "C": [67, 64, 72, 76], "D": [66, 62, 69, 74], "Am": [69, 64, 72, 76], "Bm": [66, 62, 71, 74]}
-    bass = {"G": 43, "Em": 40, "C": 48, "D": 50, "Am": 45, "Bm": 47}
-    order = ["G", "Em", "C", "D", "G", "Em", "Am", "D", "C", "D", "Bm", "Em", "C", "D", "G", "G"]
-    for b, name in enumerate(order):
-        for at, loud in [(0, .30), (1, .16), (1.5, .22), (2.5, .22), (3, .16), (3.5, .2)]:
-            down = at in (0, 1, 3)
-            for i, n in enumerate(chords[name] if down else chords[name][::-1]):
-                play(pluck(n, .8, .6), b * 4 + at + i * .022, loud * .55)
-        for at, step in [(0, 0), (1.5, 7), (2, 0), (3.5, 7)]:
-            play(pluck(bass[name] + step, .7, .25), b * 4 + at, .34 if step == 0 else .2)
-        for i in range(8):
-            play(noise(.05, 70, 2), b * 4 + i / 2, .035 if i % 2 else .018)
-        play(bar(91, .1), b * 4 + 1, .03)
-        play(bar(86, .1), b * 4 + 3, .03)
-    # (beat, note): a call, its answer, and a turn that leads back.
-    tune = [(0, 74), (.5, 71), (1, 74), (2, 79), (3, 76), (4, 76), (4.5, 74), (5, 71), (6, 67), (8, 72), (8.5, 71), (9, 72), (10, 76), (11, 72), (12, 74), (13, 69), (14, 66),
-        (16, 74), (16.5, 71), (17, 74), (18, 79), (19, 83), (20, 81), (20.5, 79), (21, 76), (22, 71), (24, 72), (24.5, 76), (25, 81), (26, 79), (26.5, 76), (28, 78), (29, 74), (30, 69),
-        (32, 79), (33, 76), (34, 72), (35, 76), (36, 78), (37, 74), (38, 69), (40, 78), (40.5, 79), (41, 78), (42, 74), (43, 71), (44, 76), (46, 71),
-        (48, 72), (48.5, 74), (49, 76), (50, 79), (52, 78), (52.5, 76), (53, 74), (54, 69), (56, 71), (56.5, 74), (57, 79), (58, 83), (60, 79)]
-    for at, n in tune:
-        play(bar(n, .9, .6), at, .2)
-        if 32 <= at:
-            play(bell(n + 12, .8), at, .05)
-    save("music", x, .1, 3)
-
-
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    if len(sys.argv) < 2 or sys.argv[1] == "effects":
-        effects()
-    if len(sys.argv) < 2 or sys.argv[1] == "music":
-        music()
+    effects()

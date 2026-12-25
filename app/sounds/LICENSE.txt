@@ -6,5 +6,5 @@ body-fall-3-s2454, one-frog-s0819, horse-gallop-s0611, cow-moos-4-s2384,
 dig-with-a-shovel-s1305, crow-3-s2766, fall-of-stone-s1022,
 raw-carrot-crunched-1-s1594, shouts-and-applauses-of-teens-1-s0236, rooster-s0104.
 
-The music, the jingles and the other sounds were made for this game by
+The jingles and the other sounds were made for this game by
 tools/sounds.py.

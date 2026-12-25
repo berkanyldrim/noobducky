@@ -47,8 +47,7 @@ func _ready() -> void:
 	randomize()
 	add_child(Sound.new())
 	%Mute.pressed.connect(func() -> void:
-		var on := not (Sound.effects or Sound.music)
-		Sound.choose(on, on)
+		Sound.turn(not Sound.effects)
 		show_sound())
 	_still = DisplayServer.accessibility_should_reduce_animation() == 1
 	for i in 2:
@@ -123,9 +122,8 @@ func show_menu() -> void:
 
 
 func show_sound() -> void:
-	var on := Sound.effects or Sound.music
-	%Mute.icon = preload("res://icons/sound.svg") if on else preload("res://icons/sound_off.svg")
-	%Mute.accessibility_name = "Sesi kapat" if on else "Sesi aç"
+	%Mute.icon = preload("res://icons/sound.svg") if Sound.effects else preload("res://icons/sound_off.svg")
+	%Mute.accessibility_name = "Sesi kapat" if Sound.effects else "Sesi aç"
 
 
 func enter_match(kind: String, called: Array[String], looks: Array) -> void:
@@ -534,7 +532,6 @@ func celebrate() -> void:
 			set_stage(true)
 			stage.open(chickens, duel.winner, names, _still)
 			Sound.play("lost" if duel.winner else "won")
-			Sound.hush(2.2 if duel.winner else 3.6)
 			fit()
 			show_state())
 	t.tween_property(veil, "modulate:a", 0, .4)
