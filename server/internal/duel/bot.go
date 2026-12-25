@@ -55,7 +55,16 @@ func value(s State, me, depth, lo, hi int) int {
 		return -1000 - depth
 	}
 	if depth == 0 {
-		return len(s.Moves(me)) - len(s.Moves(1-me))
+		v := len(s.Moves(me)) - len(s.Moves(1-me))
+		if s.King.Target != 0 { // a duck on the target has moved already and waits for the king
+			switch s.King.Target {
+			case s.Pos[me]:
+				v -= 500
+			case s.Pos[1-me]:
+				v += 500
+			}
+		}
+		return v
 	}
 	for _, to := range s.Moves(s.Turn) {
 		next := s

@@ -13,12 +13,13 @@ func check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	rules()
+	king()
 	bots()
 	looks()
 	themes()
 	links()
 	clothes()
-	check(finished == 6, "every part ran to its end")
+	check(finished == 7, "every part ran to its end")
 	print("failed: %d" % failed if failed else "ok")
 	quit(mini(failed, 1))
 
@@ -66,18 +67,54 @@ func rules() -> void:
 	finished += 1
 
 
+## The same cases as TestKing on the server.
+func king() -> void:
+	var start := func(a: int, b: int) -> Duel:
+		return Duel.from_server([0, 5, 30, 35], [a, b] as Array[int], 0, {"at": 8.0, "target": 26.0, "wait": 2.0})
+	var d: Duel = start.call(14, 21)
+	check(not d.moves(0).has(8), "nobody lands on the king")
+	check(d.play(13) and d.king == 8 and not d.is_sunk(8), "the king waits for the second duck")
+	check(d.play(22) and d.king == 26 and d.target == 0 and d.is_sunk(8) and not d.reason and d.turn == 0, "then it jumps")
+	d.aim()
+	check(Duel.reach[26].has(d.target) and not d.pos.has(d.target) and d.king_wait == 2, "and aims again")
+	d = start.call(20, 27)
+	check(d.play(13) and d.play(26) and d.reason == "boss" and d.winner == 0, "whoever stands on its target loses")
+	d = start.call(20, 27)
+	check(d.play(26) and d.play(28) and d.reason == "boss" and d.winner == 1, "also the one who moved first")
+	var lost := 0
+	for i in 200: # the medium bot sees the king coming
+		d = Duel.new(i % 2)
+		d.crown()
+		check(d.king and d.target, "a round has a king")
+		while not d.reason:
+			var safe := false # somewhere else, out of the rival's reach
+			for to in d.moves(d.turn):
+				safe = safe or to != d.target and not Duel.reach[to].has(d.pos[1 - d.turn])
+			var to := d.choose("medium")
+			var under := to == d.target
+			check(d.play(to), "legal with a king")
+			lost += int(under and safe and not d.reason in ["cup", "stuck"])
+			d.aim()
+	# Now and then the other leaf loses too.
+	check(lost < 8, "the medium bot walked under the king %d times" % lost)
+	finished += 1
+
+
 func bots() -> void:
 	var slowest := 0
-	for pair in [["medium", "easy", 60, .65], ["hard", "medium", 20, .6]]:
+	for pair in [["medium", "easy", 60, .65], ["hard", "medium", 60, .55]]:
 		var won := 0
 		for i in pair[2]:
 			var strong: int = i % 2
 			var d := Duel.new(i / 2 % 2)
+			if i % 4 < 2:
+				d.crown()
 			while not d.reason:
 				var t := Time.get_ticks_msec()
 				var to := d.choose(pair[0 if d.turn == strong else 1])
 				slowest = maxi(slowest, Time.get_ticks_msec() - t)
 				check(d.play(to), "bots play legal moves")
+				d.aim()
 			won += int(d.winner == strong)
 		print("%s beats %s: %d of %d" % [pair[0], pair[1], won, pair[2]])
 		check(won >= pair[2] * pair[3], "%s is stronger than %s" % [pair[0], pair[1]])

@@ -37,8 +37,6 @@ func wear(loadout: Dictionary) -> void:
 	for slot in ["hat", "neck"]:
 		if on[slot] != "none":
 			model.find_child("socket_" + slot).add_child(load(scene_path(slot, on[slot])).instantiate())
-	for m: VisualInstance3D in find_children("*", "VisualInstance3D", true, false):
-		m.layers = 3 # the water reflects it, see mirror.gd
 	_stars = load("res://models/stars.scn").instantiate()
 	_stars.position.y = .75
 	add_child(_stars)
@@ -91,13 +89,13 @@ func travel(to: Vector3, wait: float, time: float, height: float) -> void:
 		position = from.lerp(to, k) + Vector3.UP * 4 * height * k * (1 - k), 0.0, 1.0, time).set_delay(wait)
 
 
-## In the water, head down: it plunges, then bobs up again.
+## Off the board, stuck in the lawn head down: it plunges, then wobbles.
 func soak() -> void:
 	_stars.show()
 	act("wet")
 	_path = create_tween()
-	_path.tween_property(self, "position:y", -.45, .16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	_path.tween_property(self, "position:y", REST, .9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+	_path.tween_property(self, "position:y", Board.GROUND - .3, .16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	_path.tween_property(self, "position:y", Board.GROUND + .12, .9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
 
 
 func new_splash() -> CPUParticles3D:

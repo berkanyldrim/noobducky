@@ -5,15 +5,29 @@ Oynanabilir web denemesi: `prototype/index.html` (görünüm ve his için refera
 
 ## Oyun kuralı: "Yüz ya da Uç"
 
-- 6x6 gölet, köşelerde yaprak yok (32 yaprak).
-- Sırası gelen ördek ya **yüzer** (8 yönde 1 kare) ya da **uçar** (düz çizgide tam 3 kare, aradakilerin üstünden geçer).
-- Kalktığı yaprak batar, oraya bir daha basılamaz.
-- Rakibin üstüne konan raundu kazanır: **CUP!** Hamlesi kalmayan kaybeder.
+- 6x6 tahta, köşelerde kare yok (32 kare). Göletin yerine 25 Aralık 2026'da geldi; kural aynı kaldı.
+- Sırası gelen ördek ya **adım atar** (8 yönde 1 kare) ya da **zıplar** (düz çizgide tam 3 kare, aradakilerin üstünden geçer).
+- Kalktığı kare düşer, oraya bir daha basılamaz.
+- Rakibin üstüne konan raundu kazanır: **GÜM!** Hamlesi kalmayan kaybeder.
 - 2 raunt alan maçı kazanır. İlk başlayan rastgele seçilir, sonra her rauntta değişir.
 - Ördekler merkeze göre simetrik başlar ve ilk hamlede birbirine ulaşamaz.
 - Hamle süresi 10 saniye. Süre dolarsa sunucu oynar; üst üste 3. kez dolarsa maç hükmen kaybedilir. Bağlantısı kopan oyuncu için de aynı kural geçerli.
 
-Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar ortalama 25 hamle sürdü, üçte biri CUP! ile bitti. Satrançtaki L hamlesinde ise çarpma hakkı hep tek oyuncuda kalıyordu.
+Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar ortalama 25 hamle sürdü, üçte biri çarpmayla bitti. Satrançtaki L hamlesinde ise çarpma hakkı hep tek oyuncuda kalıyordu.
+
+### Boss: Kurbağa Kral
+
+İki oyuncu oynarken tahtada bir de kral vardır ve ikisinin de işini zorlaştırır. Bot, arkadaş ve online maçlarda çıkar; **dereceli maçta yoktur**.
+
+- Rauntta iki oyuncunun da hemen ulaşamayacağı bir karede başlar ve onlar gibi hareket eder.
+- Atlayacağı kareyi önceden gösterir: mor halka ve üstünde kaç hamle kaldığı. İki oyuncu birer hamle yaptıktan sonra atlar, ardından yeni hedefini seçer.
+- Atladığı karede duran oyuncu raundu kaybeder. Kralın üstüne konulamaz. Onun kalktığı kare de düşer, tahta daha çabuk küçülür.
+- Hedefini rastgele seçer, ama elinden geldiğince oyunculardan birinin gidebileceği bir kareyi. Oyuncuların durduğu kareyi seçmez.
+- Orta botların 600 rauntunda ilk başlayan %50 kazandı, rauntlar ortalama 16 hamle sürdü, sekizde birini kral bitirdi (`TestKingIsFair`).
+
+### Kazanma sahnesi
+
+Maç bitince tahta kapanır, kutlama alanı açılır: kazanan yüksek kürsüde, üstünde taç, arkasında ışık ve konfeti; kaybeden alçak kürsüdedir (`app/stage.gd`). Telefon az hareket istiyorsa konfeti yağmaz.
 
 ## Değişebilen ördek ve kozmetikler
 
@@ -27,8 +41,8 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 | `color` | Gövde ve kanat rengi |
 | `hat` | Şapka |
 | `neck` | Boyun aksesuarı |
-| `splash` | CUP! efekti |
-| `theme` | Oyunun teması: ekranlar, yazı tipi, gölet ve bahçe renkleri. Yalnızca seçen görür |
+| `splash` | GÜM! efekti |
+| `theme` | Oyunun teması: ekranlar, yazı tipi, tahta ve bahçe renkleri. Yalnızca seçen görür |
 | `versus` | VS ekranındaki arka plan. Herkes kendi yarısını seçer, rakip de görür |
 
 - Liste `config/cosmetics.json` içindedir. Yeni eşya veya yeni yuva (örneğin uçuş izi) oraya eklenir, sunucu kodu değişmez.
@@ -36,7 +50,7 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 - **Her ördek modelinin uyması gereken şartlar:**
   - Bağlantı noktaları: `socket_hat`, `socket_neck`.
   - Malzeme adları: `body`, `wing` (renk bunlara uygulanır).
-  - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`. `wet` sudaki halidir: ördek baş aşağı, ayakları yukarıda; `fall` bu duruşta biter.
+  - Animasyon adları: `idle`, `hop`, `fly`, `land`, `fall`, `wet`, `win`, `sad`. `wet` tahtadan düştükten sonraki halidir: ördek baş aşağı, ayakları yukarıda; `fall` bu duruşta biter.
   - Bu şartları `app/tests/check.gd` denetler.
 - Uygulamada her eşya bir sahnedir: `app/cosmetics/<yuva>/<id>.scn`. Renk yalnızca listedeki iki değerdir.
 - **VS arka planı** bir gölgelendiricidir: `app/cosmetics/versus/<id>.gdshader`. Listedeki `ink`, üstündeki yazının rengidir. 2'si herkesindir (Güneş Işınları, Su Halkaları), 4'ü satılıktır. Bota karşı maçtan önce de 3 saniye görünür; mağazada ve profilde dokununca tam ekran açılır.
@@ -44,7 +58,7 @@ Kural: **kozmetik yalnızca görünüştür**, oyunu etkilemez.
 
 ## Temalar
 
-Üç tema herkesindir, oyuncu profilinden değiştirir: **Güneşli Gölet**, **Fener Gecesi**, **Nilüfer Bahçesi**. Ördekler temayla değişmez.
+Üç tema herkesindir, oyuncu profilinden değiştirir: **Güneşli Bahçe**, **Fener Gecesi**, **Nilüfer Bahçesi**. Ördekler temayla değişmez.
 
 - Renkler, kutu biçimleri ve yazı tipleri `app/look.gd` içindedir. Ekranlar renk yazmaz, temadan alır.
 - Her temanın ana menüsü ayrı bir sahnedir: `app/cosmetics/theme/<id>.tscn`.
@@ -62,14 +76,13 @@ Uygulama Compatibility (OpenGL) ile çizer. [Godot'nun listesine](https://github
 |---|---|
 | Texture | 256 piksellik dokular `app/tools/bake.gd` içinde üretilir: taş, ahşap, çatı, tüy, çim |
 | Shadow | Tek güneş gölgesi; çalı ve otların dibi köşe renkleriyle koyulaşır |
-| Normal map | Taş, ahşap, çatı, tüy, nilüfer yaprağı ve su dalgası |
-| Subsurface scattering | Yerine `backlight` ve kenar ışığı: yaprak, tüy, taç yaprağı |
-| Planar reflection | Suyun altından bakan ikinci kamera (`app/mirror.gd`), iki karede bir çizilir. Yalnızca 2. katmandakiler yansır |
-| Water caustics | Birbiri üstünde kayan iki ışık ağı (`water.gdshader`) |
+| Normal map | Taş, ahşap, çatı, tüy |
+| Subsurface scattering | Yerine `backlight` ve kenar ışığı: yaprak, tüy, kumaş |
+| Planar reflection, water caustics | Su kalkınca ikisi de kaldırıldı |
 | Volumetric fog | Yerine saydam ışık huzmeleri (`shafts.gdshader`) ve uzaklık sisi |
-| Emissive bloom | `Environment` parlaması; 1'den parlak renkler parlar: hamle halkaları, fenerler |
+| Emissive bloom | `Environment` parlaması; 1'den parlak renkler parlar: hamle halkaları, kralın hedefi, fenerler |
 
-120 karenin ortalaması saniyede 40 karenin altında kalırsa `main.gd` sırayla yansımayı, parlamayla huzmeleri ve çözünürlüğü azaltır.
+120 karenin ortalaması saniyede 40 karenin altında kalırsa `main.gd` sırayla parlamayla huzmeleri ve çözünürlüğü azaltır.
 
 ## İfadeler ve sohbet
 
@@ -131,6 +144,7 @@ Sunucuda (`internal/store/wallet.go`):
 - Kurallar `internal/duel` içinde, dış dünyaya dokunmaz.
 - Odalar ve süreler `internal/match`, HTTP `internal/api`.
 - Son sözü sunucu söyler; uygulama yalnızca niyet gönderir (`seq` + hedef kare).
+- Maç bilgisindeki `boss` kralın yerini (`at`), hedefini (`target`, 0 ise yok) ve kaç hamle sonra atlayacağını (`wait`) söyler. Kralın atlayışı izlenirken hamle süresi işlemez.
 
 | Çağrı | İş |
 |---|---|
@@ -199,7 +213,7 @@ Sunucuda (`internal/store/wallet.go`):
 ## Sıra
 
 1. ~~Sunucu: kurallar, bot, arkadaş odası, süre, yeniden bağlanma, kozmetik listesi~~
-2. Uygulama: ~~3D gölet, parçalı ördek, bota karşı maç~~; ardından gerçek telefonda reklam ve satın alma kontrolü
+2. Uygulama: ~~3D tahta, parçalı ördek, bota karşı maç~~; ardından gerçek telefonda reklam ve satın alma kontrolü
 3. ~~Uygulamada arkadaşla maç~~
 4. ~~Rastgele eşleşme, kalıcı hesap ve veritabanı, ligler~~
 5. ~~Hesaplar, davet linki, VS ekranı, dünya sıralaması~~
@@ -207,6 +221,7 @@ Sunucuda (`internal/store/wallet.go`):
 7. ~~Uygulamada Google ve Apple düğmeleri, Android'de Google girişi~~; Google ve Apple kimlikleri, Apple girişi, iPhone'da Google girişi ve davet linki
 8. ~~İfadeler, maç sohbeti, engelleme ve şikâyet, uygulama içinden hesap silme~~; Google Play bir de hesap silme isteği için web sayfası ister, alan adıyla birlikte yapılacak
 9. ~~Cüzdan, Ekmek kırıntısı, mağaza ekranı~~
-10. İnci satışı, reklamlar ve reklamsız paket (bkz. Gelir), sunucunun yayına alınması, ses, yayın
+10. ~~Tahta arena, boss, kazanma sahnesi~~; ördeğin yerine gelecek hayvan
+11. İnci satışı, reklamlar ve reklamsız paket (bkz. Gelir), sunucunun yayına alınması, ses, yayın
 
-İlk sürümde yok: maç dışı sohbet, klan, bölümler, boss, özel güçler.
+İlk sürümde yok: maç dışı sohbet, klan, bölümler, özel güçler.

@@ -51,7 +51,7 @@ func _ready() -> void:
 	%Report.pressed.connect(func() -> void: _ask_twice(%Report, report))
 
 
-## The two buttons that open the sheets stand in the panel below the pond.
+## The two buttons that open the sheets stand in the panel below the board.
 func use(for_emotes: Button, for_chat: Button) -> void:
 	_emote_button = for_emotes
 	_chat_button = for_chat

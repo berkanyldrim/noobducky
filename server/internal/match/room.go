@@ -21,6 +21,7 @@ const (
 	betweenGap = 4 * time.Second
 	startWait  = 5 * time.Second // the players see each other
 	botPause   = 1600 * time.Millisecond
+	kingPause  = 1200 * time.Millisecond // the king's jump, shown after the duck's
 	joinWait   = 10 * time.Minute
 	seekWait   = 10 * time.Second // for a rival, before a bot sits down
 	afterEnd   = time.Minute
@@ -75,11 +76,18 @@ type Last struct {
 
 type Result struct {
 	Winner int    `json:"winner"`
-	Reason string `json:"reason"` // cup, stuck or forfeit
+	Reason string `json:"reason"` // cup, stuck, boss or forfeit
 	// These come a moment after the end, in a snapshot of their own, by seat:
 	// where a ranked match left the players, and the crumbs they earned.
 	Ranks  *[2]league.Rank `json:"ranks,omitempty"`
 	Earned *[2]int         `json:"earned,omitempty"`
+}
+
+// Boss is the king on the board, in every mode but ranked.
+type Boss struct {
+	At     int `json:"at"`
+	Target int `json:"target"` // 0: none
+	Wait   int `json:"wait"`   // duck moves until it jumps there
 }
 
 // Snapshot is everything a client needs to draw the match, so one that
@@ -98,6 +106,7 @@ type Snapshot struct {
 	Turn    int       `json:"turn"`
 	Moves   [2][]int  `json:"moves"`
 	Last    *Last     `json:"last,omitempty"`
+	Boss    *Boss     `json:"boss,omitempty"`
 	Result  *Result   `json:"result,omitempty"`
 	MsLeft  int64     `json:"ms_left"`
 	Talk    []Line    `json:"talk"`            // newest last, gone when the match ends
@@ -259,16 +268,20 @@ func (r *Room) startRound() {
 	r.round++
 	r.state = duel.New(r.rng, r.first)
 	r.first = 1 - r.first
+	if r.mode != Ranked {
+		r.state.Crown(r.rng)
+	}
 	r.phase, r.last, r.result = Playing, nil, nil
-	r.nextTurn()
+	r.nextTurn(0)
 }
 
-func (r *Room) nextTurn() {
+// nextTurn starts the clock, after a pause for what the players still watch.
+func (r *Room) nextTurn(pause time.Duration) {
 	if l := r.players[r.state.Turn].Bot; l != "" {
-		r.changed(botPause, func() { r.mustPlay(l, false) })
+		r.changed(botPause+pause, func() { r.mustPlay(l, false) })
 		return
 	}
-	r.changed(TurnTime+grace, r.timeout)
+	r.changed(TurnTime+grace+pause, r.timeout)
 }
 
 // timeout covers slow and disconnected players alike: the server moves for
@@ -296,13 +309,18 @@ func (r *Room) mustPlay(l duel.Level, auto bool) {
 
 func (r *Room) play(to int, auto bool) error {
 	seat := r.state.Turn
-	from := r.state.Pos[seat]
+	from, king := r.state.Pos[seat], r.state.King.At
 	if err := r.state.Play(to); err != nil {
 		return err
 	}
 	r.last = &Last{Seat: seat, From: from, To: to, Auto: auto}
 	if r.state.Reason == "" {
-		r.nextTurn()
+		var pause time.Duration
+		if r.state.King.At != king {
+			pause = kingPause
+		}
+		r.state.Aim(r.rng)
+		r.nextTurn(pause)
 		return nil
 	}
 	w := r.state.Winner
@@ -403,6 +421,9 @@ func (r *Room) snapshot(seat int) Snapshot {
 			}
 		}
 		s.Moves = [2][]int{r.state.Moves(0), r.state.Moves(1)}
+		if k := r.state.King; k.At != 0 {
+			s.Boss = &Boss{k.At, k.Target, k.Wait}
+		}
 	}
 	return s
 }

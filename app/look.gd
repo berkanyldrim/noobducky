@@ -1,5 +1,5 @@
 class_name Look
-## The game's themes: colours, fonts and shapes of the screens and of the pond.
+## The game's themes: colours, fonts and shapes of the screens and of the board.
 ## A theme is one entry here, its line in cosmetics.json and its home screen at
 ## res://cosmetics/theme/<id>.tscn. docs/DESIGN.md lists what a home screen contains.
 
@@ -18,10 +18,9 @@ const THEMES := {
 			"Dark": ["0e3f5c", 18], "Tab": ["ffffff", 14], "Note": ["0e3f5cf2", 16], "Chip": ["e0f2fa", 14], "ChipOn": ["ffce2e", 14],
 			"Field": ["e0f2fa", 14], "Track": ["cfe6f1", 5], "Ring": ["0e3f5c", 999], "Disc": ["8fd6f2", 999],
 		},
-		"sky": "79c3e6", "fog": "a9d6a4", "low": Vector3(.13, .41, .06), "high": Vector3(.165, .47, .07),
-		"near": Vector3(.36, .82, .82), "deep": Vector3(.07, .58, .76), "vein": Vector3(.70, .92, .95), "dark": Vector3(.03, .5, .72),
+		"tiles": ["93cfba", "438f80"], "sky": "79c3e6", "fog": "a9d6a4", "low": Vector3(.13, .41, .06), "high": Vector3(.165, .47, .07),
 		"leaves": ["8fdc4e", "5cc24a", "b4e85c"], "stones": ["cfc8b8", "bdbab2", "d8cdb4"], "flowers": ["ffffff", "ffd84a", "ff8fa8"], "grass": ["9be15a", "8fdc4e"],
-		"wall": "fff0c9", "roof": "ff5a45", "reed": "58a83c", "sun": Color(1, .95, .84), "light": .33, "ambient": .15, "beams": ["fff0b8", .15], "lily": Color.WHITE,
+		"wall": "fff0c9", "roof": "ff5a45", "sun": Color(1, .95, .84), "light": .33, "ambient": .15, "beams": ["fff0b8", .15],
 	},
 	"night": {
 		"fonts": [["Fredoka600", 600], ["Fredoka700", 700]], "trim": 0,
@@ -33,10 +32,9 @@ const THEMES := {
 			"Dark": ["120f38", 20], "Tab": ["413d9a", 16], "Note": ["120f38f2", 16], "Chip": ["3a3788", 18], "ChipOn": ["ffb347", 18],
 			"Field": ["15123f", 16], "Track": ["15123f", 5], "Ring": ["ffb347", 999, 0, "", "ffb34759", 8, 0], "Disc": ["413d9a", 999],
 		},
-		"sky": "1d1a52", "fog": "2b2a70", "low": Vector3(.03, .10, .13), "high": Vector3(.04, .14, .17),
-		"near": Vector3(.36, .52, .74), "deep": Vector3(.20, .27, .50), "vein": Vector3(.66, .72, .95), "dark": Vector3(.13, .16, .36),
+		"tiles": ["7681dc", "363d8a"], "sky": "1d1a52", "fog": "2b2a70", "low": Vector3(.03, .10, .13), "high": Vector3(.04, .14, .17),
 		"leaves": ["2f5f86", "274b7a", "3b7390"], "stones": ["8f92c8"], "flowers": ["ffc6f0", "c7b6ff", "ffffff"], "grass": ["2f7a78", "2f5f86"],
-		"wall": "d9a87a", "roof": "b8456b", "reed": "286536", "sun": Color(.62, .68, 1), "light": .3, "ambient": .1, "beams": ["8fa8ff", .13], "lily": Color(.34, .62, .78),
+		"wall": "d9a87a", "roof": "b8456b", "sun": Color(.62, .68, 1), "light": .3, "ambient": .1, "beams": ["8fa8ff", .13],
 		"extra": "res://models/lanterns.tscn",
 	},
 	"lotus": {
@@ -50,10 +48,9 @@ const THEMES := {
 			"Dark": ["1c5e54", [24, 24, 24, 8]], "Tab": ["fffbfc", [18, 18, 18, 6]], "Note": ["1c5e54f2", [20, 20, 20, 6]], "Chip": ["c9f2e4", [18, 18, 18, 6]], "ChipOn": ["b93267", [18, 18, 6, 18]],
 			"Field": ["ffe6ee", [18, 18, 18, 6]], "Track": ["f3cfdc", 5], "Ring": ["fffbfc", 999], "Disc": ["c9f2e4", 999],
 		},
-		"sky": "f3c3d4", "fog": "eec6d3", "low": Vector3(.36, .62, .33), "high": Vector3(.45, .70, .40),
-		"near": Vector3(.60, .86, .79), "deep": Vector3(.27, .68, .65), "vein": Vector3(.84, .95, .91), "dark": Vector3(.20, .62, .62),
+		"tiles": ["e6a5be", "b0628a"], "sky": "f3c3d4", "fog": "eec6d3", "low": Vector3(.36, .62, .33), "high": Vector3(.45, .70, .40),
 		"leaves": ["ff8db5", "f76f9f", "ffb0ca"], "stones": ["e2cdd2", "d5c4cc", "e8d8d2"], "flowers": ["ffffff", "ff9cbf", "fff1a8"], "grass": ["a8dca0", "bfe8b4"],
-		"wall": "fffaf2", "roof": "c94f7c", "reed": "58a83c", "sun": Color(1, .93, .90), "light": .32, "ambient": .15, "beams": ["ffd9b8", .12], "lily": Color(.95, 1, 1),
+		"wall": "fffaf2", "roof": "c94f7c", "sun": Color(1, .93, .90), "light": .32, "ambient": .15, "beams": ["ffd9b8", .12],
 	},
 }
 
@@ -130,31 +127,15 @@ static func light_up(panel: PanelContainer, on: bool) -> void:
 		l.add_theme_color_override("font_color", ink(on))
 
 
-## Gives the pond and its garden the colours of the current theme.
+## Gives the board and its garden the colours of the current theme.
 static func dress(world: Node3D) -> void:
 	var t: Dictionary = THEMES[current]
-	var water: ShaderMaterial = world.get_node("Pond/Water").material_override
-	for c in ["near", "deep", "vein", "dark"]:
-		water.set_shader_parameter(c + "_color", t[c])
-	water.set_shader_parameter("sky_color", Color(t.sky))
-	world.get_node("Pond").tint(t.lily)
+	world.get_node("Board").tint(t.tiles)
 	var shafts: ShaderMaterial = world.get_node("Shafts").mesh.surface_get_material(0)
 	shafts.set_shader_parameter("color", Color(t.beams[0]))
 	shafts.set_shader_parameter("strength", t.beams[1])
-	var garden := world.get_node("Garden")
-	for c in ["leaves", "stones", "flowers", "grass"]:
-		var many: MultiMesh = garden.get_node(c).multimesh
-		for i in many.instance_count:
-			many.set_instance_color(i, Color(t[c][i % t[c].size()]))
-		if c in ["leaves", "grass"]: # light shines through them in their own colour
-			many.mesh.surface_get_material(0).backlight = Color(t[c][0]).darkened(.75)
-	for m: MeshInstance3D in garden.find_children("*", "MeshInstance3D", true, false):
-		var paint_: Material = m.mesh.surface_get_material(0)
-		if paint_ is ShaderMaterial:
-			paint_.set_shader_parameter("low_color", t.low)
-			paint_.set_shader_parameter("high_color", t.high)
-		elif paint_.resource_name in ["wall", "roof", "reed"]:
-			paint_.albedo_color = Color(t[paint_.resource_name])
+	_grow(world.get_node("Garden"), t)
+	_grow(world.get_node("Stage/Model"), t)
 	var air: Environment = world.get_node("Air").environment
 	air.background_color = Color(t.sky)
 	air.fog_light_color = Color(t.fog)
@@ -169,6 +150,23 @@ static func dress(world: Node3D) -> void:
 		old.free()
 	if t.has("extra"):
 		extra.add_child(load(t.extra).instantiate())
+
+
+## Colours the plants, the wood and the ground of a place.
+static func _grow(garden: Node3D, t: Dictionary) -> void:
+	for c in ["leaves", "stones", "flowers", "grass"]:
+		var many: MultiMesh = garden.get_node(c).multimesh
+		for i in many.instance_count:
+			many.set_instance_color(i, Color(t[c][i % t[c].size()]))
+		if c in ["leaves", "grass"]: # light shines through them in their own colour
+			many.mesh.surface_get_material(0).backlight = Color(t[c][0]).darkened(.75)
+	for m: MeshInstance3D in garden.find_children("*", "MeshInstance3D", true, false):
+		var paint_: Material = m.mesh.surface_get_material(0)
+		if paint_ is ShaderMaterial:
+			paint_.set_shader_parameter("low_color", t.low)
+			paint_.set_shader_parameter("high_color", t.high)
+		elif paint_.resource_name in ["wall", "roof"]:
+			paint_.albedo_color = Color(t[paint_.resource_name])
 
 
 # ---- backgrounds of the VS screen ----

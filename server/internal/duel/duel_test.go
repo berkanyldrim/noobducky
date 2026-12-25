@@ -74,3 +74,63 @@ func TestBotLevels(t *testing.T) {
 		}
 	}
 }
+
+func TestKing(t *testing.T) {
+	start := State{Pos: [2]int{14, 21}, King: King{At: 8, Target: 26, Wait: 2}}
+	s := start
+	if slices.Contains(s.Moves(0), 8) {
+		t.Error("a duck may land on the king")
+	}
+	s.Play(13)
+	if s.King.At != 8 || s.King.Wait != 1 || s.Sunk[8] {
+		t.Fatalf("the king did not wait for the second duck: %+v", s.King)
+	}
+	s.Play(22)
+	if s.King != (King{At: 26}) || !s.Sunk[8] || s.Reason != "" || s.Turn != 0 {
+		t.Fatalf("the king did not jump: %+v", s)
+	}
+	for _, c := range []struct{ a, b, winner int }{{13, 26, 0}, {26, 0, 1}} { // the duck on the target loses, whoever moved last
+		s = start
+		s.Pos[0], s.Pos[1] = 20, 27
+		if s.Play(c.a) != nil {
+			t.Fatal("illegal", c)
+		}
+		if c.b == 0 {
+			c.b = 28
+		}
+		if s.Play(c.b) != nil || s.Reason != Boss || s.Winner != c.winner {
+			t.Errorf("%v: %+v", c, s)
+		}
+	}
+}
+
+// The king must not decide who wins before the round starts.
+func TestKingIsFair(t *testing.T) {
+	const games = 600
+	r, first, moves, by := rng(3), 0, 0, map[Reason]int{}
+	for range games {
+		s := New(r, 0)
+		s.Crown(r)
+		if s.King.At == 0 || s.King.Target == 0 {
+			t.Fatal("no king")
+		}
+		for s.Reason == "" {
+			if err := s.Play(Choose(s, Medium, r)); err != nil {
+				t.Fatal(err)
+			}
+			s.Aim(r)
+			moves++
+			if s.Reason == "" && slices.Contains(s.Pos[:], s.King.At) {
+				t.Fatal("the king shares a leaf with a duck")
+			}
+		}
+		by[s.Reason]++
+		if s.Winner == 0 {
+			first++
+		}
+	}
+	t.Logf("first won %d%%, %d moves a round, %v", first*100/games, moves/games, by)
+	if first < games*40/100 || first > games*60/100 {
+		t.Errorf("who starts wins %d of %d", first, games)
+	}
+}

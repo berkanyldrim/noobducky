@@ -7,7 +7,7 @@ signal play_bot
 signal look_changed(loadout: Dictionary)
 signal preview(loadout: Dictionary) ## of the VS screen
 
-const SLOTS := {"duck": "Ördek", "color": "Renk", "hat": "Şapka", "neck": "Boyun", "splash": "CUP!"} ## what the duck wears
+const SLOTS := {"duck": "Ördek", "color": "Renk", "hat": "Şapka", "neck": "Boyun", "splash": "GÜM!"} ## what the duck wears
 const PROBLEMS := {
 	"offline": "Sunucuya ulaşılamadı. Bota karşı internetsiz oynayabilirsin.",
 	"not_open": "Online oyun henüz açılmadı. Şimdilik bota karşı oynayabilirsin.",

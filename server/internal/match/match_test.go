@@ -2,6 +2,7 @@ package match
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -44,6 +45,9 @@ func TestFriendMatch(t *testing.T) {
 		s := <-a
 		for s.Phase != Finished {
 			if s.Phase == Playing {
+				if s.Boss == nil || slices.Contains(s.Moves[s.Turn], s.Boss.At) {
+					t.Fatalf("boss %+v, moves %v", s.Boss, s.Moves)
+				}
 				if err := r.Move(id[1-s.Turn], s.Seq, s.Moves[s.Turn][0]); !errors.Is(err, ErrStale) {
 					t.Fatalf("moved out of turn: %v", err)
 				}
@@ -179,6 +183,11 @@ func TestRankedSeek(t *testing.T) {
 		}
 		if b, err := h.Seek(Player{ID: "b"}, Ranked); err != nil || b != r {
 			t.Fatal(err)
+		}
+		time.Sleep(startWait)
+		synctest.Wait()
+		if s := <-a; s.Phase != Playing || s.Boss != nil {
+			t.Fatalf("a boss in a ranked match: %+v", s)
 		}
 		if err := h.Leave(r.Code(), "a"); err != nil {
 			t.Fatal(err)

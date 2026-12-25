@@ -1,6 +1,6 @@
 {
   "slots": ["duck", "color", "hat", "neck", "splash", "theme", "versus"],
-  "default": {"duck": "classic", "color": "yellow", "hat": "propeller", "neck": "scarf_blue", "splash": "water", "theme": "sun", "versus": "rays"},
+  "default": {"duck": "classic", "color": "yellow", "hat": "propeller", "neck": "scarf_blue", "splash": "dust", "theme": "sun", "versus": "rays"},
   "earn": {"win": 20, "loss": 8, "day": 300},
   "items": [
     {"id": "classic", "slot": "duck", "starter": true, "name": {"tr": "Klasik Ördek", "en": "Classic Duck"}},
@@ -15,8 +15,8 @@
     {"id": "straw", "slot": "hat", "starter": true, "name": {"tr": "Hasır Şapka", "en": "Straw Hat"}},
     {"id": "scarf_blue", "slot": "neck", "starter": true, "name": {"tr": "Mavi Fular", "en": "Blue Scarf"}},
     {"id": "scarf_red", "slot": "neck", "starter": true, "name": {"tr": "Kırmızı Fular", "en": "Red Scarf"}},
-    {"id": "water", "slot": "splash", "starter": true, "name": {"tr": "Su Sıçraması", "en": "Water Splash"}},
-    {"id": "sun", "slot": "theme", "starter": true, "name": {"tr": "Güneşli Gölet", "en": "Sunny Pond"}},
+    {"id": "dust", "slot": "splash", "starter": true, "name": {"tr": "Toz Bulutu", "en": "Dust Cloud"}},
+    {"id": "sun", "slot": "theme", "starter": true, "name": {"tr": "Güneşli Bahçe", "en": "Sunny Garden"}},
     {"id": "night", "slot": "theme", "starter": true, "name": {"tr": "Fener Gecesi", "en": "Lantern Night"}},
     {"id": "lotus", "slot": "theme", "starter": true, "name": {"tr": "Nilüfer Bahçesi", "en": "Lotus Garden"}},
     {"id": "rays", "slot": "versus", "starter": true, "name": {"tr": "Güneş Işınları", "en": "Sunbeams"}, "ink": "#0e3f5c"},

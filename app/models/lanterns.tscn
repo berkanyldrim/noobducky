@@ -42,7 +42,6 @@ point_count = 4
 position = Vector3(-3.35, 0.55, -2.9)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern1"]
-layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 
@@ -54,7 +53,6 @@ mesh = SubResource("post")
 position = Vector3(3.35, 0.55, -2.9)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern2"]
-layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 
@@ -66,7 +64,6 @@ mesh = SubResource("post")
 position = Vector3(-3.45, 0.5, 1.2)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern3"]
-layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 
@@ -78,7 +75,6 @@ mesh = SubResource("post")
 position = Vector3(3.45, 0.5, 1.2)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern4"]
-layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 
@@ -90,7 +86,6 @@ mesh = SubResource("post")
 position = Vector3(-1.7, 0.6, -3.7)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern5"]
-layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 
@@ -102,7 +97,6 @@ mesh = SubResource("post")
 position = Vector3(1.7, 0.6, -3.7)
 
 [node name="Paper" type="MeshInstance3D" parent="Lantern6"]
-layers = 3
 cast_shadow = 0
 mesh = SubResource("paper")
 

@@ -3,7 +3,7 @@ extends SceneTree
 ## godot --path app -s tools/bake.gd
 ## Not with --headless: without a renderer the MultiMeshes are saved empty.
 
-const HALF := 3.72 ## half the pond's width, as in water.gdshader
+const HALF := 3.45 ## half the board's width
 const FPS := 30.0
 const UPSIDE_DOWN := 3 * PI ## a turn and a half, so that fall ends where wet begins
 const HIP := -.15 ## height of the classic duck's legs in its body
@@ -22,12 +22,13 @@ func _init() -> void:
 	bake_hats()
 	for s in [["scarf_blue", "2673d9"], ["scarf_red", "ee3f3f"]]:
 		bake_scarf(s[0], s[1])
-	bake_water()
+	bake_dust()
 	bake_stars()
-	bake_leaf()
-	bake_lotus()
+	bake_board()
 	bake_garden()
 	bake_shafts()
+	bake_king()
+	bake_stage()
 	quit()
 
 
@@ -40,7 +41,6 @@ func bake_textures() -> void:
 	var rough := noise(FastNoiseLite.TYPE_SIMPLEX, .02, 4)
 	var fine := noise(FastNoiseLite.TYPE_SIMPLEX, .06, 3)
 	keep("rock_n", bumps(rough, 7))
-	keep("waves_n", bumps(noise(FastNoiseLite.TYPE_SIMPLEX, .012, 2), 10))
 	keep("grain", draw(func(x: int, y: int) -> float: return .76 + .24 * fine.get_pixel(x, y).r))
 	# Rows of rounded feathers, each row shifted by half a feather.
 	keep("feathers_n", bumps(draw(func(x: int, y: int) -> float: return scales(x, y, 8, 8) * .8 + .2 * fine.get_pixel(x, y).r), 5))
@@ -50,21 +50,6 @@ func bake_textures() -> void:
 		return smoothstep(0, .07, 1 - absf(2 * fmod(y / 64.0, 1) - 1)) * (.72 + .28 * fine.get_pixel(x / 8, y).r))
 	keep("planks", draw(func(x: int, y: int) -> float: return .45 + .55 * planks.get_pixel(x, y).r))
 	keep("planks_n", bumps(planks, 6))
-	# Light through water: thin bright lines where the borders of random cells meet.
-	var slow := noise(FastNoiseLite.TYPE_SIMPLEX, .012, 1)
-	var seeds := []
-	for i in 34:
-		seeds.append(Vector2(randf(), randf()))
-	keep("caustics", draw(func(x: int, y: int) -> float:
-		var a := 9.0
-		var b := 9.0
-		var bend := Vector2(slow.get_pixel(x, y).r, slow.get_pixel(y, x).r)
-		for s: Vector2 in seeds:
-			var d := (Vector2(x, y) / PIXELS + bend * .12 - s).posmod(1)
-			var l := Vector2(minf(d.x, 1 - d.x), minf(d.y, 1 - d.y)).length()
-			b = clampf(l, a, b)
-			a = minf(a, l)
-		return pow(1 - smoothstep(0, .045, b - a), 2)))
 
 
 func noise(type: FastNoiseLite.NoiseType, frequency: float, octaves: int) -> Image:
@@ -230,13 +215,6 @@ func box(x: float, y: float, z: float) -> BoxMesh:
 
 func place(at: Vector3, turn := Vector3.ZERO, size := Vector3.ONE) -> Transform3D:
 	return Transform3D(Basis.from_euler(turn, EULER_ORDER_XYZ) * Basis.from_scale(size), at)
-
-
-## Layer 2 is what the water reflects, see mirror.gd.
-func reflected(root: Node3D) -> void:
-	for n: VisualInstance3D in root.find_children("*", "VisualInstance3D", true, false):
-		if not n.name in ["grass", "flowers", "flower_hearts", "ground"]:
-			n.layers = 3
 
 
 ## One mesh from many copies, so they cost one draw call.
@@ -505,35 +483,37 @@ func add_spin(root: Node3D, path: String, time: float) -> void:
 
 # ---- effects ----
 
-func bake_water() -> void:
-	drops("cosmetics/splash/water", 44, .1, 3.0, 5.2, 32)
-	drops("models/spray", 8, .04, 1.2, 2.0, 60)
-	drops("models/bubbles", 14, .05, .5, 1.1, 25, .55)
+func bake_dust() -> void:
+	bits("cosmetics/splash/dust", 40, .13, 2.2, 4.4, 50)
+	bits("models/dust", 9, .07, .7, 1.4, 80)
 
 
-func drops(path: String, amount: int, size: float, slow: float, fast: float, spread: float, spacing := 0.0) -> void:
+func bits(path: String, amount: int, size: float, slow: float, fast: float, spread: float) -> void:
 	var p := CPUParticles3D.new()
 	p.name = path.get_file()
-	var drop := sphere(size, 10, 6)
-	drop.material = mat("c9f6ff", .1)
-	p.mesh = drop
+	var puff := sphere(size, 10, 6)
+	puff.material = mat("ffffff", 1)
+	puff.material.vertex_color_use_as_albedo = true
+	p.mesh = puff
 	p.emitting = false
 	p.one_shot = true
 	p.amount = amount
-	p.lifetime = 1.2
-	p.explosiveness = 1 - spacing
-	if spacing: # they come up one by one, from all over where a leaf was
-		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		p.emission_sphere_radius = .3
+	p.lifetime = .9
+	p.explosiveness = 1
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = .2
 	p.direction = Vector3.UP
 	p.spread = spread
 	p.initial_velocity_min = slow
 	p.initial_velocity_max = fast
-	p.gravity = Vector3(0, -3 if spacing else -9, 0)
+	p.gravity = Vector3(0, -5, 0)
 	p.scale_amount_min = .4
+	var tones := Gradient.new()
+	tones.colors = [Color("fff1d2"), Color("cfa873")]
+	p.color_initial_ramp = tones
 	var shrink := Curve.new()
-	shrink.add_point(Vector2(0, 1))
-	shrink.add_point(Vector2(.7, .8))
+	shrink.add_point(Vector2(0, .5))
+	shrink.add_point(Vector2(.25, 1))
 	shrink.add_point(Vector2(1, 0))
 	p.scale_amount_curve = shrink
 	save_scene(p, path)
@@ -549,68 +529,60 @@ func bake_stars() -> void:
 	save_scene(root, "models/stars")
 
 
-# ---- the pond ----
+# ---- the board ----
 
-func bake_leaf() -> void:
-	const RINGS := 8
-	const SEG := 54
-	const GAP := .3
+## A square tile with round edges, and the frame that holds them all.
+func bake_board() -> void:
+	const SEG := 48
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for r in RINGS + 2:
+	var rings := [[0, .06], [.8, .06], [.92, .056], [.975, .04], [1, .01], [1, -.12]]
+	for r in rings:
 		for s in SEG + 1:
-			var f := minf(r, RINGS) / RINGS
-			var a := GAP / 2 + (TAU - GAP) * s / SEG
-			var edge := minf(s, SEG - s) / SEG
-			var rad := .455 * f * (1 + .018 * sin(a * 9)) * (.93 + edge * 2.3 if edge < .03 else 1.0)
-			var vein := pow(maxf(0, cos(a * 5.5)), 40) if f > .12 else 0.0
-			var under := r > RINGS
-			var c := Color("6fbf3a").lerp(Color("2f8f36"), f * .85).lerp(Color("a8dd62"), vein * .75)
-			if f > .93:
-				c = c.lerp(Color("a8dd62"), .4)
-			st.set_color(Color("2c7d3a") if under else c)
-			var y := .015 if under else .035 + .055 * pow(f, 5) + .012 * sin(a * 4) * f * f + vein * .008
-			st.set_uv(Vector2(cos(a), sin(a)) * rad)
-			st.add_vertex(Vector3(cos(a) * rad * (.97 if under else 1.0), y, sin(a) * rad * (.97 if under else 1.0)))
-	grid(st, RINGS + 1, SEG)
+			var a := TAU * s / SEG
+			var p := Vector2(cos(a), sin(a))
+			p *= pow(pow(absf(p.x), 9) + pow(absf(p.y), 9), -1 / 9.0) * .478 * r[0]
+			st.set_uv(p)
+			st.add_vertex(Vector3(p.x, r[1], p.y))
+	grid(st, rings.size() - 1, SEG)
 	st.generate_normals()
 	st.generate_tangents()
-	var m := st.commit()
-	var skin := soft(textured(tinted(.42), Vector2(1.6, 1.6), "rock_n", .35, "grain"), "16300a", .1)
-	skin.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.surface_set_material(0, skin)
-	store(m, "models/leaf.res")
+	var tile := st.commit()
+	tile.surface_set_material(0, textured(mat("ffffff", .5), Vector2(1.1, 1.1), "planks_n", .35, "planks"))
+	store(tile, "models/tile.res")
 
-
-func bake_lotus() -> void:
-	var petal := blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.075, .17, .03)), 10)
-	var spots := []
-	for layer in [[8, 1.02, 0], [7, .62, .4], [5, .28, .8]]:
-		for k in layer[0]:
-			spots.append(Transform3D(Basis(Vector3.UP, TAU * k / layer[0] + layer[2])) * place(Vector3(0, 0, .05), Vector3(layer[1], 0, 0)) * place(Vector3(0, .16, 0)))
-	for c in [["pink", "ff9fcb"], ["white", "fff3fa"]]:
-		var root := group(null, "lotus_" + c[0])
-		add(root, merge(petal, spots), soft(mat(c[1], .5), "8a3a5a" if c[0] == "pink" else "7a6a72", .25))
-		add(root, ball, mat("ffd23f"), Vector3(0, .09, 0), Vector3.ONE * .055)
-		reflected(root)
-		save_scene(root, "models/lotus_" + c[0])
+	var root := group(null, "frame")
+	var wood := planked(mat("a9683a", .7), .9)
+	var gold := mat("ffc02e", .3)
+	gold.metallic = .5
+	add(root, box(6.2, .04, 6.2), mat("2c1a14", 1), Vector3(0, -.32, 0))
+	for s: int in [-1, 1]:
+		add(root, box(HALF * 2, .62, HALF - 3.02), wood, Vector3(0, -.19, s * (HALF + 3.02) / 2))
+		add(root, box(HALF - 3.02, .62, 6.04), wood, Vector3(s * (HALF + 3.02) / 2, -.19, 0))
+		for z: int in [-1, 1]:
+			add(root, box(.56, .1, .56), gold, Vector3(s * 3.23, .11, z * 3.23))
+			add(root, ball, gold, Vector3(s * 3.23, .2, z * 3.23), Vector3.ONE * .13)
+	# A pumpkin fills each corner.
+	var pumpkin := blob(func(p: Vector3) -> float:
+		return ell(p, Vector3.ZERO, Vector3(.4, .3, .4)) * .8 + .035 * absf(cos(atan2(p.z, p.x) * 4)) - .02 + .1 * exp(-30 * Vector2(p.x, p.z).length_squared()), 40)
+	var stem := cylinder(.03, .055, .16, 8)
+	for i in 4:
+		var at := Vector3(2.5 * (1 if i % 2 else -1), .2, 2.5 * (1 if i > 1 else -1))
+		add(root, box(.95, .12, .95), wood, Vector3(at.x, -.06, at.z))
+		add(root, pumpkin, textured(mat("ff8a24", .5), Vector2(2, 1), "rock_n", .2), Vector3(at.x, .24, at.z), Vector3.ONE * [1.0, .92, .95, 1.05][i], Vector3(0, i * 1.3, .06))
+		add(root, stem, mat("5f8f3a", .8), at + Vector3(.02, .32, 0), Vector3.ONE, Vector3(.1, 0, -.25))
+	save_scene(root, "models/frame")
 
 
 # ---- the garden ----
 
 func bake_garden() -> void:
 	var root := group(null, "garden")
-	bake_ground(root)
+	lawn(root, 0)
 	var stone := blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.3, .21, .25)) + .018 * sin(p.x * 13) * cos(p.z * 11), 16)
 	var spots := []
-	var last := Vector2(99, 99)
-	for i in 136:
-		var u := TAU * i / 136
-		var p := Vector2(cos(u), sin(u))
-		p *= pow(pow(absf(p.x), 5.2) + pow(absf(p.y), 5.2), -1 / 5.2) * (HALF + .13)
-		if p.distance_to(last) > .46 and (spots.size() < 9 or p.distance_to(Vector2(HALF + .13, 0)) > .4):
-			last = p
-			spots.append(place(Vector3(p.x, .1, p.y), Vector3(randf() * .2, randf() * TAU, randf() * .2), Vector3.ONE * randf_range(.85, 1.2)))
+	for p in around(26, .5):
+		spots.append(place(p + Vector3(0, .13, 0), Vector3(randf() * .2, randf() * TAU, randf() * .2), Vector3.ONE * randf_range(.35, 1)))
 	scatter(root, "stones", stone, textured(tinted(.8), Vector2(2, 1), "rock_n", 1.1, "grain"), spots, ["c4b9a2", "9da3a3", "d6c7a4", "aca698"])
 
 	var blades := []
@@ -640,21 +612,10 @@ func bake_garden() -> void:
 	scatter(root, "leaves", bush(), soft(foliage(tinted(.7)), "4a5a18"), puffs, tones)
 	add(root, merge(cylinder(.16, .26, 1.5, 12), trunks), textured(mat("9a6238", .9), Vector2(3, 1), "rock_n", 1.4, "grain"))
 	bake_house(root)
-
-	var stems := []
-	var tips := []
-	for p in [[-3.55, -3.35], [-3.3, -3.6], [-3.75, -3.0], [3.6, -3.3], [3.35, -3.6], [3.8, -2.95], [-3.7, 3.3], [3.72, 3.25]]:
-		for j in 2:
-			var reed := place(Vector3(p[0] + randf_range(-.16, .16), 0, p[1] + randf_range(-.16, .16)), Vector3(randf_range(-.14, .14), 0, randf_range(-.14, .14)), Vector3.ONE * randf_range(.75, 1.1))
-			stems.append(reed * place(Vector3(0, .5, 0)))
-			tips.append(reed * place(Vector3(0, 1.02, 0), Vector3.ZERO, Vector3(.055, .15, .055)))
-	add(root, merge(cylinder(.018, .026, 1, 6), stems), mat("58a83c", .8, "reed"))
-	add(root, merge(sphere(1, 12, 8), tips), mat("8a5128", .8))
-	reflected(root)
 	save_scene(root, "models/garden")
 
 
-## Beams of light that come down over the pond from where the sun stands.
+## Beams of light that come down over the board from where the sun stands.
 func bake_shafts() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -673,7 +634,189 @@ func bake_shafts() -> void:
 	store(mesh, "models/shafts.res")
 
 
-## n spots on the grass, at least d from the water.
+# ---- the king, and where a match is celebrated ----
+
+func bake_king() -> void:
+	var gold := mat("ffc02e", .28)
+	gold.metallic = .55
+	var crown := group(null, "crown")
+	add(crown, cylinder(.17, .15, .1, 30), gold, Vector3(0, .05, 0))
+	add(crown, torus(.155, .022, 30, 8), gold, Vector3(0, .015, 0))
+	var points := []
+	var pearls := []
+	for i in 5:
+		var a := TAU * i / 5 + PI / 2
+		var out := Vector3(cos(a), 0, sin(a))
+		points.append(place(out * .142 + Vector3(0, .15, 0), Vector3.ZERO, Vector3(1, 1, 1)))
+		pearls.append(place(out * .142 + Vector3(0, .235, 0)))
+	add(crown, merge(cylinder(.008, .062, .15, 10), points), gold)
+	add(crown, merge(sphere(.028, 10, 6), pearls), mat("ff5147", .25))
+	add(crown, ball, mat("ff5147", .2), Vector3(0, .055, .16), Vector3(.034, .034, .016))
+	save_scene(crown, "models/crown")
+
+	var skin := soft(textured(mat("8446dc", .42), Vector2(2, 2), "rock_n", .25), "2a0a4a", .25)
+	var pale := soft(mat("ecd2ff", .6), "3a2040")
+	var dark := mat("2b1145", .5)
+	var body_mesh := blob(func(p: Vector3) -> float: return smin(smin(smin(
+		ell(p, Vector3(0, -.03, 0), Vector3(.4, .25, .34)), ell(p, Vector3(0, .1, .06), Vector3(.33, .2, .29)), .12),
+		ell(p, Vector3(-.19, .27, .08), Vector3(.12, .12, .11)), .07), ell(p, Vector3(.19, .27, .08), Vector3(.12, .12, .11)), .07))
+	var root := group(null, "king")
+	root.scale = Vector3.ONE * 1.1
+	var body := group(root, "body", Vector3(0, .27, 0))
+	add(body, body_mesh, skin)
+	add(body, ball, pale, Vector3(0, -.075, .1), Vector3(.29, .17, .25))
+	add(body, ball, dark, Vector3(0, .075, .305), Vector3(.2, .014, .06)) # the mouth
+	for s: int in [-1, 1]:
+		add(body, ball, dark, Vector3(s * .2, .093, .28), Vector3(.022, .02, .03))
+		add(body, ball, dark, Vector3(s * .04, .16, .345), Vector3(.012, .01, .01))
+		var eye := group(body, "eye_l" if s < 0 else "eye_r", Vector3(s * .19, .285, .15))
+		eye.rotation.y = s * .25
+		add(eye, ball, mat("fff6d8", .15), Vector3.ZERO, Vector3(.092, .092, .06))
+		add(eye, ball, mat("15191f", .1), Vector3(-s * .01, -.012, .045), Vector3(.045, .055, .025))
+		add(eye, ball, flat("ffffff"), Vector3(.012, .012, .067), Vector3.ONE * .013)
+		add(eye, ball, skin, Vector3(0, .062, .012), Vector3(.108, .052, .072), Vector3(.1, 0, s * .38)) # a cross brow
+		add(body, ball, skin, Vector3(s * .33, -.12, -.06), Vector3(.13, .13, .2), Vector3(0, s * .5, 0))
+		for toe in 3:
+			add(body, ball, skin, Vector3(s * (.27 + toe * .06), -.225, .24 - toe * .035), Vector3(.032, .022, .07), Vector3(0, s * (.1 + toe * .35), 0))
+	var top: Node3D = load("res://models/crown.scn").instantiate()
+	top.position = Vector3(0, .3, .0)
+	top.rotation.x = -.12
+	body.add_child(top)
+	save_scene(root, "models/king")
+
+
+func bake_stage() -> void:
+	var root := group(null, "stage")
+	lawn(root, 60)
+	add(root, cylinder(2.5, 2.55, .06, 48), textured(mat("d9cdb2", .9), Vector2(9, 1), "rock_n", .7, "grain"), Vector3(0, .02, .1))
+
+	var gold := mat("ffc02e", .3)
+	gold.metallic = .5
+	for p in [[-.95, .8, .56, mat("ff5a45", .55, "roof")], [1.2, .62, .26, mat("5fa8cf", .6)]]:
+		var at := Vector3(p[0], .05, 0)
+		add(root, cylinder(p[1] * .94, p[1], p[2], 48), p[3], at + Vector3(0, p[2] / 2, 0))
+		add(root, cylinder(p[1] * .9, p[1] * .9, .02, 48), planked(mat("e0a566", .8), 1.2), at + Vector3(0, p[2] + .005, 0))
+		add(root, torus(p[1] * .94, .04, 56, 10), gold, at + Vector3(0, p[2], 0))
+		add(root, torus(p[1], .05, 56, 10), gold, at + Vector3(0, .02, 0))
+
+	var wood := planked(mat("ffd9a0", .8, "wall"), .8)
+	var cloth := mat("ff5a45", .8, "roof")
+	var white := mat("fff8ea", .8)
+	for s: int in [-1, 1]:
+		add(root, box(3.6, 2.5, .2), wood, Vector3(s * 2.75, 1.25, -2.9))
+		add(root, cylinder(.17, .2, 3.1, 14), textured(mat("e6dcc6", .85), Vector2(3, 1), "rock_n", 1, "grain"), Vector3(s * .98, 1.55, -2.75))
+		add(root, ball, gold, Vector3(s * .98, 3.2, -2.75), Vector3.ONE * .17)
+		var strips := [[], []]
+		var ends := [[], []]
+		for i in 8:
+			var x: float = s * (1.35 + i * .4)
+			strips[i % 2].append(place(Vector3(x, 2.42, -2.42), Vector3(.5, 0, 0)))
+			ends[i % 2].append(place(Vector3(x, 2.12, -1.9), Vector3(PI / 2, 0, 0)))
+		for i in 2:
+			add(root, merge(box(.4, .05, 1.2), strips[i]), [cloth, white][i])
+			add(root, merge(cylinder(.2, .2, .04, 20), ends[i]), [cloth, white][i])
+	add(root, box(1.7, 1.75, .1), planked(mat("8a5a3c", .85), 1), Vector3(0, .88, -2.85))
+	add(root, cylinder(.85, .85, .1, 40), planked(mat("8a5a3c", .85), 1), Vector3(0, 1.75, -2.85), Vector3.ONE, Vector3(PI / 2, 0, 0))
+	add(root, torus(.85, .09, 48, 10), gold, Vector3(0, 1.75, -2.82), Vector3.ONE, Vector3(PI / 2, 0, 0))
+	add(root, ball, gold, Vector3(.45, .95, -2.78), Vector3.ONE * .06)
+
+	# Flags on two strings, high above.
+	var flags := {"ff5a45": [], "ffce2e": [], "5fc3ea": [], "fff8ea": []}
+	var string := []
+	var flag := PrismMesh.new()
+	flag.size = Vector3(.26, .34, .015)
+	for line in [[Vector3(-4.4, 5.1, -2.4), Vector3(4.4, 4.7, -2.4)], [Vector3(-4.4, 4.0, -2.9), Vector3(4.4, 4.4, -2.9)]]:
+		var before: Vector3 = line[0]
+		for i in range(1, 23):
+			var k := i / 22.0
+			var here: Vector3 = line[0].lerp(line[1], k) - Vector3(0, 2.6 * k * (1 - k), 0)
+			string.append(place((before + here) / 2, Vector3(0, 0, atan2(here.y - before.y, here.x - before.x)), Vector3(before.distance_to(here), 1, 1)))
+			flags[flags.keys()[i % 4]].append(place(here - Vector3(0, .17, 0), Vector3(PI, 0, 0)))
+			before = here
+	for color in flags:
+		add(root, merge(flag, flags[color]), soft(mat(color, .8), Color(color).darkened(.7).to_html(false)))
+	add(root, merge(box(1, .02, .02), string), white)
+
+	var puffs := []
+	var tones := []
+	for b in [[-3.4, .5, -1.7, .75], [-2.75, .35, -1.4, .5], [3.4, .5, -1.7, .75], [2.8, .35, -1.35, .5], [-2.6, .3, 1.5, .5], [-3.2, .4, 1.1, .6], [2.7, .3, 1.5, .5], [3.3, .4, 1.0, .6],
+			[-4.2, 3.6, -5.2, 1.7], [-2.2, 4.3, -6, 1.8], [0, 4.0, -5.6, 1.7], [2.2, 4.4, -6, 1.8], [4.2, 3.6, -5.2, 1.7], [-3.2, 6, -7, 1.7], [-.9, 6.4, -7.4, 1.8], [1.5, 6.1, -7, 1.7], [3.7, 6, -7, 1.6]]:
+		puffs.append(place(Vector3(b[0], b[1], b[2]), Vector3(0, randf() * TAU, 0), Vector3.ONE * b[3]))
+		tones.append(["4fae3c", "66c246", "3f9c40"].pick_random())
+	scatter(root, "leaves", bush(), soft(foliage(tinted(.7)), "4a5a18"), puffs, tones)
+	var ring := []
+	var blades := []
+	var blooms := []
+	for i in 26:
+		var a := TAU * i / 26
+		ring.append(place(Vector3(cos(a) * 2.6, .05, sin(a) * 2.6 + .1), Vector3(randf() * .2, randf() * TAU, 0), Vector3.ONE * randf_range(.45, .7)))
+	while blades.size() < 420:
+		var p := Vector3(randf_range(-4.5, 4.5), 0, randf_range(-2.2, 5.5))
+		if p.length() > 2.85:
+			blades.append(place(p, Vector3(randf_range(-.4, .4), randf() * TAU, randf_range(-.4, .4)), Vector3.ONE * randf_range(.6, 1.2)))
+			if blades.size() % 9 == 0:
+				blooms.append(place(p + Vector3(0, .16, 0), Vector3(randf() * .4, 0, 0), Vector3.ONE * randf_range(1, 1.6)))
+	scatter(root, "stones", blob(func(p: Vector3) -> float: return ell(p, Vector3.ZERO, Vector3(.3, .21, .25)) + .018 * sin(p.x * 13) * cos(p.z * 11), 16),
+		textured(tinted(.8), Vector2(2, 1), "rock_n", 1.1, "grain"), ring, ["c4b9a2", "9da3a3", "d6c7a4"])
+	scatter(root, "grass", blade(), soft(foliage(tinted(.9)), "3a5a10"), blades, ["7ccb48", "8ad657"], false)
+	scatter(root, "flowers", sphere(.05, 8, 4), tinted(.7), blooms, ["ffffff", "ff8fc0", "ffe25a"], false)
+
+	# Beams that turn behind the winner.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 12:
+		for k in [[0, 0.0], [.09, 1.0], [-.09, 1.0]]:
+			st.set_color(Color(1, .82, .3, .55 * (1 - k[1])))
+			var a: float = TAU * i / 12 + k[0]
+			st.add_vertex(Vector3(cos(a), sin(a), 0) * 1.9 * k[1])
+	var glow := flat("ffffff")
+	glow.vertex_color_use_as_albedo = true
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glow.disable_fog = true
+	add(root, st.commit(), glow, Vector3(-.95, 1.2, -.75), Vector3.ONE, Vector3.ZERO, "beams").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var paper := BoxMesh.new()
+	paper.size = Vector3(.1, .06, .004)
+	paper.material = flat("ffffff")
+	paper.material.vertex_color_use_as_albedo = true
+	var rain := CPUParticles3D.new()
+	rain.name = "confetti"
+	rain.mesh = paper
+	rain.emitting = false
+	rain.amount = 90
+	rain.lifetime = 5
+	rain.preprocess = 1.6
+	rain.position = Vector3(0, 4.6, .3)
+	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain.emission_box_extents = Vector3(2.6, .3, 1.2)
+	rain.direction = Vector3.DOWN
+	rain.spread = 40
+	rain.gravity = Vector3(0, -.35, 0)
+	rain.initial_velocity_min = .3
+	rain.initial_velocity_max = .8
+	rain.particle_flag_rotate_y = true
+	rain.angular_velocity_min = -400
+	rain.angular_velocity_max = 400
+	rain.angle_max = 360
+	rain.scale_amount_min = .7
+	rain.scale_amount_max = 1.3
+	var colors := Gradient.new()
+	colors.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	colors.offsets = [0, .2, .4, .6, .8]
+	colors.colors = [Color("ffce2e"), Color("ff5a45"), Color("5fc3ea"), Color("8fdc4e"), Color("ffffff")]
+	rain.color_initial_ramp = colors
+	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(rain)
+
+	var crown: Node3D = load("res://models/crown.scn").instantiate()
+	crown.name = "prize"
+	root.add_child(crown)
+	save_scene(root, "models/stage")
+
+
+## n spots on the grass, at least d from the board.
 func around(n: int, d: float) -> Array:
 	var out := []
 	while out.size() < n:
@@ -731,26 +874,15 @@ func foliage(m: StandardMaterial3D) -> StandardMaterial3D:
 	return m
 
 
-func bake_ground(root: Node3D) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	var a := HALF - 1.1
-	var edge: Array[Vector3] = []
-	for corner in [Vector2(a, a), Vector2(-a, a), Vector2(-a, -a), Vector2(a, -a)]:
-		var turn := PI / 2 * edge.size() / 13
-		for i in 13:
-			var u := turn + PI / 2 * i / 12
-			edge.append(Vector3(corner.x + 1.12 * cos(u), .1, corner.y + 1.12 * sin(u)))
-	edge.append(edge[0])
-	for far in [false, true]:
-		for p in edge:
-			st.add_vertex(Vector3(p.x, 0, p.z).normalized() * 30 + Vector3(0, .1, 0) if far else p)
-	grid(st, 1, edge.size() - 1)
+## `off` picks another part of the lawn: the shader darkens the one under the board.
+func lawn(root: Node3D, off: float) -> void:
+	var field := PlaneMesh.new()
+	field.size = Vector2(60, 60)
+	field.center_offset = Vector3(off, 0, 0)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/grass.gdshader")
 	m.set_shader_parameter("grain", tex.grain)
-	add(root, st.commit(), m, Vector3.ZERO, Vector3.ONE, Vector3.ZERO, "ground").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add(root, field, m, Vector3(-off, 0 if off else .1, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func bake_house(root: Node3D) -> void:
