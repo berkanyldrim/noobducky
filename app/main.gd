@@ -7,7 +7,7 @@ const BOT := {"color": "brown", "hat": "straw", "neck": "scarf_red"} # as on the
 const MAX_WIDTH := 480.0
 const TAKEN := { # what an item does, for the player and for the rival
 	"wings": ["Altın kanat! Bir kez her yöne 3 kareye kadar uçarsın", "%s altın kanat aldı: her yöne 3 kare uçabilir"],
-	"shield": ["Kalkan! Rakibin 3 el üstüne konamaz", "%s kalkan aldı: 3 el üstüne konamazsın"],
+	"shield": ["Kalkan! İlk tehlikede seni bir el korur", "%s kalkan aldı: ilk tehlikede bir el korunur"],
 	"corn": ["Mısır! Bir hamle daha yap", "%s mısır yedi, bir daha oynuyor"],
 }
 const MENU_CELL := 20 ## where the player's chicken stands behind the menu
@@ -18,6 +18,7 @@ var duel: Duel
 var names: Array[String] = ["Sen", "Bot"]
 var score: Array[int] = [0, 0]
 var first := 0
+var straw := 0 ## the bales of a match with the bot
 var busy := false ## a move is playing out
 var game := 0 ## goes up with every round, so a wait from an older one can tell
 var chickens: Array[Chicken] = []
@@ -165,9 +166,10 @@ func start_match(with: String) -> void:
 	level = with
 	score = [0, 0]
 	first = randi() % 2
+	straw = Duel.new_bales()
 	enter_match("bot", ["Sen", "Bot"], [Online.profile.loadout, BOT])
 	if from_menu:
-		place(Duel.new(first))
+		place(Duel.new(first, straw))
 		var id := game
 		versus.open_briefly(Online.profile.loadout, BOT)
 		await versus.hidden
@@ -179,7 +181,8 @@ func start_match(with: String) -> void:
 func start_round() -> void:
 	if score.max() == WINS:
 		score = [0, 0]
-	var next := Duel.new(first)
+		straw = Duel.new_bales()
+	var next := Duel.new(first, straw)
 	first = 1 - first
 	_boss = (_boss + 1) % Duel.BOSSES.size()
 	next.enter(Duel.BOSSES[_boss])
@@ -200,10 +203,10 @@ func place(there: Duel) -> void:
 	face_off()
 
 
-## The powers that the chickens hold. A shield that the boss breaks is there until it strikes.
+## The powers that the chickens hold.
 func show_gear() -> void:
 	for i in 2:
-		chickens[i].hold(duel.wings[i], maxi(duel.shield[i], int(duel.saved.has(i))))
+		chickens[i].hold(duel.wings[i], duel.shield[i])
 
 
 func _on_next() -> void:
@@ -297,7 +300,7 @@ func _on_snapshot(s: Dictionary) -> void:
 		sent_seq = 0
 		leaving_until = 0
 		enter_match(s.mode, [players[0].name, players[1].name], players.map(func(p: Dictionary) -> Dictionary: return p.loadout))
-		place(Duel.new()) # until the first round, which never comes if the rival leaves
+		place(Duel.from_server(s.blocked, [8, 27] as Array[int], 0, {}, [], [0, 0], [false, false], s.bales)) # until the first round, which never comes if the rival leaves
 	take_talk()
 	if s.phase == "starting":
 		versus.open(players, s.mode == "ranked", int(s.ms_left))
@@ -318,7 +321,7 @@ func follow() -> void:
 	var s := latest
 	if s.seq <= sent_seq:
 		return
-	var there := Duel.from_server(s.blocked, [int(in_seats(s.pos)[0]), int(in_seats(s.pos)[1])] as Array[int], seat(s.turn), s.get("boss", {}), s.items, in_seats(s.shield), in_seats(s.wings))
+	var there := Duel.from_server(s.blocked, [int(in_seats(s.pos)[0]), int(in_seats(s.pos)[1])] as Array[int], seat(s.turn), s.get("boss", {}), s.items, in_seats(s.shield), in_seats(s.wings), s.bales)
 	var last: Variant = s.get("last")
 	if s.round != shown_round:
 		shown_round = s.round
@@ -400,6 +403,8 @@ func play(to: int) -> void:
 	var walk := not fly and duel.reason != "hit" # it jumps on a rival
 	var time := .85 if fly else .62 if walk else .42
 	var leaves := time * .6 if walk else .18 # when it is off the tile, after the crouch
+	if duel.shield[me] != Duel.RAISED: # moving used it up
+		chicken.lower()
 	chicken.facing = atan2(b.x - a.x, b.z - a.z)
 	chicken.act("fly" if fly else "walk" if walk else "hop")
 	Sound.play("fly" if fly else "cluck%d" % randi_range(1, 3), .08)
@@ -472,22 +477,22 @@ func boss_strikes(from: int, end: int, cells: PackedInt32Array, id: int) -> bool
 	if duel.boss in ["frog", "mole"] and not thrown:
 		board.push(from, -2)
 		board.drop(from)
-	if from:
+	if from != Duel.NONE:
 		board.dust(a)
 		board.shock(a, .9)
 	if hurt and cells.has(duel.pos[duel.winner]) and not duel.saved.has(duel.winner): # both are in its way, but the winner jumps clear
 		var lucky := duel.pos[duel.winner]
 		chickens[duel.winner].act("fly")
 		chickens[duel.winner].travel(Board.at(lucky), .1, Boss.TIME, 1.4, .75 if lucky == duel.boss_at else 0.0)
-	# The bull reaches the loser before the end of its run.
-	if not await wait(Boss.TIME * (a.distance_to(where) / a.distance_to(b) if hurt and duel.boss == "bull" else 1.0), id):
+	# The boss reaches a loser on its way before the end of it.
+	if not await wait(Boss.TIME * (minf(1, a.distance_to(where) / a.distance_to(b)) if hurt and duel.boss in ["bull", "frog"] else 1.0), id):
 		return false
 	Sound.play("stone" if duel.boss == "crow" else "land")
 	for i in duel.saved:
-		chickens[i].lose_shield()
+		chickens[i].block()
 	if thrown:
 		boss.bounce(Boss.home(duel.boss_at))
-	board.wave(b if from else Board.at(cells[0]), 1)
+	board.wave(b if from != Duel.NONE else Board.at(cells[0]), 1)
 	for cell in cells if duel.boss == "crow" else PackedInt32Array([end]):
 		board.push(cell, -3)
 		board.shock(Board.at(cell), 1.2)

@@ -774,12 +774,11 @@ func bake_board() -> void:
 		for z: int in [-1, 1]:
 			add(root, box(.56, .1, .56), gold, Vector3(s * 3.23, .11, z * 3.23))
 			add(root, ball, gold, Vector3(s * 3.23, .2, z * 3.23), Vector3.ONE * .13)
-	# A bale of straw fills each corner.
-	for i in 4:
-		var at := Vector3(2.5 * (1 if i % 2 else -1), 0, 2.5 * (1 if i > 1 else -1))
-		add(root, box(.95, .12, .95), wood, at + Vector3(0, -.06, 0))
-		bale(root, at, .4 * (i - 1.5), .82)
 	save_scene(root, "models/frame")
+
+	root = group(null, "straw")
+	bale(root, Vector3.ZERO, 0, .82)
+	save_scene(root, "models/bale")
 
 
 ## A round-edged bale with two ropes and straws that stick out.
@@ -902,16 +901,11 @@ func bake_items() -> void:
 	save_scene(root, "models/wings")
 
 	root = group(null, "shield")
-	var plate := func(grow: float, deep: float) -> Callable:
-		return func(p: Vector3) -> float:
-			var side := Vector2(absf(p.x) + .2, p.y - .09).length() - .42 - grow
-			return -smin(-maxf(side, p.y - .2 - grow), -(absf(p.z) - deep + p.x * p.x * .5), .03)
-	var rim := mat("ffc02e", .3)
-	rim.metallic = .5
-	add(root, blob(plate.call(.03, .035), 72), rim)
-	add(root, blob(plate.call(-.012, .055), 72), textured(mat("2f7fe0", .5), Vector2(1.5, 1.5), "wood_n", .8))
-	add(root, egg_mesh(), soft(mat("fff3dd", .35), "4a3626", .2), Vector3(0, .02, .045), Vector3(.62, .62, .25))
-	add(root, egg_mesh(), soft(mat("fff3dd", .35), "4a3626", .2), Vector3(0, .02, -.045), Vector3(.62, .62, .25))
+	var knight := mat("ffffff", .4)
+	knight.albedo_texture = tex["shield"]
+	var plate: Node3D = load("res://tools/props/shield.glb").instantiate()
+	add(root, plate.find_children("*", "MeshInstance3D", true, false)[0].mesh, knight, Vector3(0, -.29, 0), Vector3.ONE * .58)
+	plate.free()
 	save_scene(root, "models/shield")
 
 	root = group(null, "corn")

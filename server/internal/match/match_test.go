@@ -42,6 +42,7 @@ func TestFriendMatch(t *testing.T) {
 		h := newHub()
 		r, a, _ := open(t, h)
 		id := [2]string{"a", "b"}
+		var bales []int
 		var kinds [2]duel.Kind // of this round and the last: they differ
 		s := <-a
 		for s.Phase != Finished {
@@ -50,6 +51,12 @@ func TestFriendMatch(t *testing.T) {
 					t.Fatalf("boss %+v, moves %v", s.Boss, s.Moves)
 				}
 				kinds[s.Round%2] = s.Boss.Kind
+				if bales == nil {
+					bales = s.Bales
+				}
+				if len(bales) != 4 || !slices.Equal(bales, s.Bales) || !s.blocks(bales) {
+					t.Fatalf("bales %v, before %v", s.Bales, bales)
+				}
 				if s.Last == nil && len(s.Items) != 1 {
 					t.Fatalf("a round starts with %d items", len(s.Items))
 				}
@@ -238,4 +245,8 @@ func TestOnlineSeekGetsBot(t *testing.T) {
 			t.Fatalf("%+v", s.Result)
 		}
 	})
+}
+
+func (s Snapshot) blocks(cells []int) bool {
+	return !slices.ContainsFunc(cells, func(c int) bool { return !slices.Contains(s.Blocked, c) })
 }

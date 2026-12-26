@@ -1,6 +1,7 @@
-All from Poly Haven, CC0 (https://polyhaven.com/license): free for commercial use, no credit asked.
+All but the shield from Poly Haven, CC0 (https://polyhaven.com/license): free for commercial use, no credit asked.
 Made smaller and partly grey by tools/assets.py. The same goes for the shapes in tools/props.
 
+shield: Kay Lousberg, KayKit Adventurers 1.0, CC0, https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
 wood: https://polyhaven.com/a/hinoki_planks
 paint: https://polyhaven.com/a/green_rough_planks
 plank: https://polyhaven.com/a/brown_planks_03

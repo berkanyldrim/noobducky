@@ -80,11 +80,11 @@ func bosses() -> void:
 		["bull", 12, 17, [13, 14, 15, 16, 17], 13, 22, 1, []],
 		["bull", 12, 17, [13, 14, 15, 16, 17], 13, 15, 0, []],
 		["mole", 4, 28, [22, 27, 28, 29, 34], 13, 22, 0, [4]],
-		["crow", 0, 0, [13, 25, 33], 13, 22, 1, [13, 25, 33]],
-		["crow", 0, 0, [9, 25, 33], 13, 22, -1, [9, 25, 33]],
+		["crow", -1, -1, [13, 25, 33], 13, 22, 1, [13, 25, 33]],
+		["crow", -1, -1, [9, 25, 33], 13, 22, -1, [9, 25, 33]],
 	]:
 		var d := Duel.from_server([0, 5, 30, 35], [14, 21] as Array[int], 0, {"kind": c[0], "at": float(c[1]), "goal": float(c[2]), "danger": c[3], "wait": 2.0})
-		check(not c[1] or not d.moves(0).has(c[1]) and not d.moves(1).has(c[1]), "nobody lands on the boss")
+		check(not d.moves(0).has(c[1]) and not d.moves(1).has(c[1]), "nobody lands on the boss")
 		check(d.play(c[4]) and not d.broken and d.boss_wait == 1 and not d.reason, "%s waits for the second chicken" % [c])
 		check(d.play(c[5]) and d.winner == c[6] and (d.reason == "boss") == (c[6] >= 0), "%s: winner %d" % [c, d.winner])
 		check(d.boss_at == c[2] and not d.danger and Array(Duel.cells(d.broken)) == c[7] and d.blocked & d.broken == d.broken, "%s: ends well" % [c])
@@ -92,11 +92,20 @@ func bosses() -> void:
 	check(run._aims().any(func(a: Array) -> bool: return a[0] == 16 and a[1] == 1 << 13 | 1 << 15 | 1 << 16), "the bull runs past an egg")
 	run = Duel.from_server([0, 5, 30, 35], [1, 2] as Array[int], 0, {"kind": "bull", "at": 24.0})
 	check(run._aims() == [[29, 0b11111 << 25], [6, 1 << 18 | 1 << 12 | 1 << 6], [31, 1 << 31], [4, 1 << 19 | 1 << 14 | 1 << 9 | 1 << 4]], "the bull runs diagonally too")
+	run.pos = [4, 2]
+	check(run._aims()[3] == [9, 1 << 19 | 1 << 14 | 1 << 9 | 1 << 4], "nor is the end of its way safe")
+	run.pos = [1, 2]
 	run.boss_was = 4
 	check(run._aims().size() == 3, "the bull does not run straight back")
+	run = Duel.from_server([15], [1, 2] as Array[int], 0, {"kind": "bull", "at": 12.0}, [], [0, 0], [false, false], [15])
+	check(run._aims()[0] == [14, 1 << 13 | 1 << 14], "a bale stops the bull")
+	run = Duel.from_server([], [20, 35] as Array[int], 0, {"kind": "frog", "at": 8.0})
+	check(run._aims().has([26, 1 << 14 | 1 << 20 | 1 << 26]) and run._aims().has([9, 1 << 9]), "the frog is dangerous under its way")
 	var lost := 0
 	for i in 200: # the medium bot sees the boss coming
-		var d := Duel.new(i % 2)
+		var straw := Duel.new_bales()
+		var d := Duel.new(i % 2, straw)
+		check(Duel._count(straw) == 4 and Duel.cells(straw)[0] + Duel.cells(straw)[3] == 35, "bales lie opposite each other")
 		d.enter(Duel.BOSSES[i % 4])
 		d.drop()
 		check(d.boss and d.danger and d.items.size() == 1, "a round has a boss and an item")
@@ -109,7 +118,7 @@ func bosses() -> void:
 			var under := d.danger >> to & 1
 			check(d.play(to), "legal with a boss")
 			lost += int(under and safe and d.reason == "boss" and d.winner != me)
-			check(d.reason or not d.boss_at or not d.pos.has(d.boss_at) and not d.is_blocked(d.boss_at), "the boss has its own tile")
+			check(d.reason or d.boss_at == Duel.NONE or not d.pos.has(d.boss_at) and not d.is_blocked(d.boss_at), "the boss has its own tile")
 			d.aim()
 			d.drop()
 			for c: int in d.items:
@@ -135,14 +144,22 @@ func items() -> void:
 	check(d.play(13) and d.turn == 0 and d.boss_wait == 2, "corn is one more move, which the boss does not count")
 	d = Duel.from_server(gone + Array(Duel.reach[2]).filter(func(c: int) -> bool: return c != 1), [1, 29] as Array[int], 0, {}, [{"kind": "corn", "at": 2.0}])
 	check(d.play(2) and d.turn == 1, "corn with nowhere to go passes the turn")
-	d = Duel.from_server(gone, [14, 21] as Array[int], 1, {}, [], [3, 0])
-	check(not d.moves(1).has(14) and d.play(22) and d.play(13) and d.shield[0] == 2, "nobody lands on a shield, and it runs out")
-	for c in [["frog", 8, 26, [26], 8, []], ["crow", 0, 0, [26, 4], 0, [4]]]:
-		d = Duel.from_server(gone, [14, 21] as Array[int], 0, {"kind": c[0], "at": float(c[1]), "goal": float(c[2]), "danger": c[3], "wait": 2.0}, [], [0, 2])
-		check(d.play(13) and d.play(26) and not d.reason and not d.shield[1] and d.boss_at == c[4] and Array(Duel.cells(d.broken)) == c[5], "a shield takes the %s's blow" % c[0])
+	d = Duel.from_server(gone, [12, 27] as Array[int], 0, {}, [{"kind": "shield", "at": 13.0}])
+	check(d.play(13) and d.play(28) and d.play(16) and d.shield[0] == Duel.HELD, "a shield waits while nobody is near")
+	check(d.play(22) and d.play(15) and d.shield[0] == Duel.RAISED and not d.moves(1).has(15), "nobody lands on a raised shield")
+	check(d.play(21) and d.play(14) and not d.shield[0] and d.moves(1).has(14), "it protects for one turn")
+	for c in [ # kind, at, goal, danger, where the boss ends, broken
+		["frog", 8, 26, [14, 20, 26], 8, []],
+		["frog", 25, 28, [26, 27, 28], 28, [25]],
+		["bull", 24, 29, [25, 26, 27, 28, 29], 29, []],
+		["mole", 8, 32, [26, 32], 32, [8]],
+		["crow", -1, -1, [26, 4], -1, [4]],
+	]:
+		d = Duel.from_server(gone, [12, 21] as Array[int], 0, {"kind": c[0], "at": float(c[1]), "goal": float(c[2]), "danger": c[3], "wait": 2.0}, [], [0, Duel.HELD])
+		check(d.play(18) and d.play(26) and not d.reason and d.shield[1] == Duel.RAISED and d.saved == [1] and d.boss_at == c[4] and Array(Duel.cells(d.broken)) == c[5], "a shield takes the %s's blow" % c[0])
 	# The search works on numbers; it must see what the rules do.
 	for i in 300:
-		d = Duel.new(i % 2)
+		d = Duel.new(i % 2, Duel.new_bales())
 		d.enter(Duel.BOSSES[i % 4])
 		for n in i % 9:
 			d.drop()
@@ -164,7 +181,7 @@ func items() -> void:
 ## 1 or -1 when a move wins or loses for sure within `depth` moves, otherwise 0.
 func _worth(d: Duel, to: int, depth: int) -> int:
 	var next := Duel.new()
-	for p in ["blocked", "boss", "boss_at", "goal", "danger", "boss_wait", "broken", "turn"]:
+	for p in ["blocked", "boss", "boss_at", "goal", "danger", "boss_wait", "broken", "bales", "turn"]:
 		next.set(p, d.get(p))
 	next.pos.assign(d.pos)
 	next.shield.assign(d.shield)
@@ -203,7 +220,7 @@ func bots() -> void:
 		var won := 0
 		for i in pair[2]:
 			var strong: int = i % 2
-			var d := Duel.new(i / 2 % 2)
+			var d := Duel.new(i / 2 % 2, Duel.new_bales())
 			if i % 4 < 2:
 				d.enter(Duel.BOSSES.pick_random())
 			while not d.reason:

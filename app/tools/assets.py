@@ -2,8 +2,8 @@
 """Fetches the free surfaces and farm things and cuts them down to phone size.
 
 python3 app/tools/assets.py, then build the models with tools/bake.gd.
-Needs numpy, pillow and bpy (Blender as a module). Everything is CC0 from
-polyhaven.com; app/textures/LICENSE.txt lists the pieces.
+Needs numpy, pillow and bpy (Blender as a module). Everything is CC0, from
+polyhaven.com but for the shield; app/textures/LICENSE.txt lists the pieces.
 """
 import io, json, os, tempfile, urllib.request
 
@@ -39,6 +39,9 @@ PROPS = {
     "ladder": ("wooden_ladder", 900),
     "apple": ("food_apple_01", 160),
 }
+
+KAYKIT = "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/%s/addons/kaykit_character_pack_adventures/Assets/gltf/" % (
+    "672074b73ba276876a19e8816ecdc5241817ab47")
 
 
 def fetch(url):
@@ -89,8 +92,27 @@ def prop(name, source, triangles):
             for kind, called in [("_diff_", name), ("_nor_gl_", name + "_n")]:
                 if kind in path:
                     save(picture(part["url"], 256 if triangles < 1000 else SIZE), called)
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.gltf(filepath=os.path.join(folder, source + ".gltf"))
+        shape(name, os.path.join(folder, source + ".gltf"), triangles)
+
+
+def shield():
+    """KayKit's knight shield; its red becomes the blue of the dome that it opens."""
+    with tempfile.TemporaryDirectory() as folder:
+        for part in ["shield_badge_color.gltf", "shield_badge_color.bin", "knight_texture.png"]:
+            with open(os.path.join(folder, part), "wb") as f:
+                f.write(fetch(KAYKIT + part))
+        paint = Image.open(os.path.join(folder, "knight_texture.png")).convert("RGB")
+        hue, strong, light = paint.convert("HSV").split()
+        red = hue.point(lambda h: 255 if h < 12 or h > 225 else 0)
+        hue.paste(152, mask=red)
+        paint = Image.merge("HSV", (hue, strong, light)).convert("RGB")
+        save(paint.resize((SIZE, SIZE), Image.LANCZOS), "shield")
+        shape("shield", os.path.join(folder, "shield_badge_color.gltf"), 1000)
+
+
+def shape(name, path, triangles):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=path)
     parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     bpy.ops.object.select_all(action="DESELECT")
     for o in parts:
@@ -123,8 +145,10 @@ if __name__ == "__main__":
         surface(name, *spec)
     for name, spec in PROPS.items():
         prop(name, *spec)
+    shield()
     with open(os.path.join(OUT, "LICENSE.txt"), "w") as f:
-        f.write("All from Poly Haven, CC0 (https://polyhaven.com/license): free for commercial use, no credit asked.\n"
+        f.write("All but the shield from Poly Haven, CC0 (https://polyhaven.com/license): free for commercial use, no credit asked.\n"
                 "Made smaller and partly grey by tools/assets.py. The same goes for the shapes in tools/props.\n\n")
+        f.write("shield: Kay Lousberg, KayKit Adventurers 1.0, CC0, https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0\n")
         for name, spec in {**SURFACES, **PROPS}.items():
             f.write("%s: https://polyhaven.com/a/%s\n" % (name, spec[0]))

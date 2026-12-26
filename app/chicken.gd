@@ -4,6 +4,7 @@ extends Node3D
 ## A new item is a scene at res://cosmetics/<slot>/<id>.scn plus its line in the
 ## catalog; docs/DESIGN.md lists what a chicken model must contain.
 
+const DOME := 1.3 ## across the raised shield
 const REST := .06 ## height on a leaf
 
 static var _catalog := {}
@@ -17,8 +18,10 @@ var _path: Tween
 var _hat: Node3D ## null without one
 var _comb: Node3D
 var _wings: Node3D ## golden ones, while it holds them
-var _dome: MeshInstance3D ## its shield
-var _turns: Label3D ## how long the shield lasts
+var _shield: Node3D ## at its side, until it is needed
+var _dome: MeshInstance3D ## around it, while the shield is raised
+var _glow: ShaderMaterial ## of the dome
+var _change: Tween ## the dome opens or closes
 var _egg: Node3D ## the one that broke on its head
 
 
@@ -67,25 +70,26 @@ func wear(loadout: Dictionary) -> void:
 	_wings.position = Vector3(0, .5, -.26)
 	_wings.scale = Vector3.ONE * 1.8
 	add_child(_wings)
+	_shield = load("res://models/shield.scn").instantiate()
+	_shield.position = Vector3(.4, .42, .22)
+	_shield.rotation = Vector3(0, .45, -.1)
+	add_child(_shield)
 	_dome = MeshInstance3D.new()
 	_dome.mesh = SphereMesh.new()
-	_dome.mesh.radius = .62
-	_dome.mesh.height = 1.24
+	_dome.scale = Vector3.ONE * DOME
 	_dome.position.y = .42
 	_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_dome.material_override = ShaderMaterial.new()
-	_dome.material_override.shader = preload("res://shaders/dome.gdshader")
+	_glow = ShaderMaterial.new()
+	_glow.shader = preload("res://addons/nojoule-energy-shield/shield_web_front.gdshader")
+	_glow.set_shader_parameter("_noise_texture", preload("res://addons/nojoule-energy-shield/shield_noise.tres"))
+	_glow.set_shader_parameter("_object_scale", DOME)
+	_glow.set_shader_parameter("_color_shield", Color("2f9dff"))
+	_glow.set_shader_parameter("_intensity_shield", 1.5)
+	_glow.set_shader_parameter("_color_brightness_shield", 6.0)
+	_glow.set_shader_parameter("_relative_origin_impact", true)
+	_glow.set_shader_parameter("_origin_impact", PackedVector3Array([Vector3(0, .45, .2), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]))
+	_dome.material_override = _glow
 	add_child(_dome)
-	_turns = Label3D.new()
-	_turns.font = ThemeDB.get_project_theme().default_font
-	_turns.font_size = 80
-	_turns.outline_size = 26
-	_turns.pixel_size = .005
-	_turns.outline_modulate = Color("0f3f7a")
-	_turns.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_turns.modulate = Color("9fe4ff")
-	_turns.position.y = .95
-	_dome.add_child(_turns)
 	hold(false, 0)
 	for item in catalog().items:
 		if item.slot == "color" and item.id == on.color:
@@ -105,25 +109,40 @@ func _paint(model: Node, colors: Dictionary) -> void:
 				m.set_surface_override_material(i, mat)
 
 
-## Shows the powers it has: wings, and how many turns its shield still lasts.
+## Shows the powers it has: wings, and a shield (as in Duel: 0, HELD or RAISED).
 func hold(wings: bool, shield: int) -> void:
 	_wings.visible = wings
-	if shield and not _dome.visible:
-		create_tween().tween_property(_dome, "scale", Vector3.ONE, .4).from(Vector3.ONE * .2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_dome.visible = shield > 0
-	_dome.material_override.set_shader_parameter("flash", 0.0)
-	_turns.text = str(shield)
+	_shield.visible = shield == Duel.HELD
+	if (shield == Duel.RAISED) == _dome.visible:
+		return
+	if _change:
+		_change.kill()
+	_glow.set_shader_parameter("_time_impact", PackedFloat32Array([0, 0, 0, 0, 0]))
+	_dome.visible = shield == Duel.RAISED
+	if _dome.visible:
+		Sound.play("shield")
+		_grow(false, .5)
 
 
-## The shield takes a blow and is gone.
-func lose_shield() -> void:
+## The raised shield is used up and closes.
+func lower() -> void:
+	if _dome.visible:
+		_grow(true, .35)
+		_change.tween_callback(_dome.hide)
+
+
+func _grow(closing: bool, time: float) -> void:
+	if _change:
+		_change.kill()
+	_glow.set_shader_parameter("_collapse", closing)
+	_change = create_tween()
+	_change.tween_method(func(k: float) -> void: _glow.set_shader_parameter("_time_generate", k), 0.0, 1.0, time)
+
+
+## Something hits the raised shield: waves run over it.
+func block() -> void:
 	Sound.play("shield")
-	Sound.play("crack")
-	_turns.text = ""
-	var t := create_tween()
-	t.tween_method(func(k: float) -> void: _dome.material_override.set_shader_parameter("flash", k), 1.0, 0.0, .3)
-	t.parallel().tween_property(_dome, "scale", Vector3.ONE * 1.5, .3).set_ease(Tween.EASE_OUT)
-	t.tween_callback(_dome.hide)
+	create_tween().tween_method(func(k: float) -> void: _glow.set_shader_parameter("_time_impact", PackedFloat32Array([k, 0, 0, 0, 0])), .01, .99, .9)
 
 
 func _process(dt: float) -> void:

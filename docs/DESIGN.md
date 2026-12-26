@@ -5,7 +5,7 @@ Oynanabilir web denemesi: `prototype/index.html` (görünüm ve his için refera
 
 ## Oyun kuralı: "Yürü ya da Uç"
 
-- 6x6 tahta, köşelerde kare yok (32 kare). 25 Aralık 2026'da göletin yerine tahta, ördeğin yerine tavuk geldi; kural aynı kaldı.
+- 6x6 tahta. Dört karede **saman balyası** durur, oraya basılamaz (32 kare kalır). Balyalar her maçta başka yere konur ve maç boyunca yerinde kalır; sunucu seçer, iki oyuncu aynı tahtayı görür. İkisi rastgele, diğer ikisi merkeze göre karşılarındadır, böylece tahta iki tarafa da eşittir ve hiçbir kare sıkışıp kalmaz (`Bales`). 25 Aralık 2026'da göletin yerine tahta, ördeğin yerine tavuk geldi; kural aynı kaldı.
 - Sırası gelen tavuk ya **yürür** (8 yönde 1 kare) ya da **uçar** (düz çizgide tam 3 kare, aradakilerin üstünden geçer).
 - Kalktığı kareye yumurta bırakır, oraya bir daha basılamaz.
 - Rakibin üstüne konan raundu kazanır: **GÜM!** Hamlesi kalmayan kaybeder.
@@ -21,24 +21,24 @@ Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar o
 
 | Boss | Görünüşü | Ne yapar | Tahtaya etkisi |
 |---|---|---|---|
-| Kurbağa Kral (`frog`) | Mor, taçlı, asık suratlı kurbağa | Tavuk gibi 1 kare yürür ya da düz 3 kare uçar, bir kareye atlar | Kalktığı kare kırılır |
-| Kızgın Boğa (`bull`) | Kızıl kahve, beyaz boynuzlu, altın burun halkalı | Sekiz yönden birine, çaprazlar dahil, sonuna kadar koşar; yoldaki her kare tehlikelidir. Başka yolu varken geldiği yere geri koşmaz | Hiçbir şey kırmaz |
+| Kurbağa Kral (`frog`) | Mor, taçlı, asık suratlı kurbağa | Tavuk gibi 1 kare yürür ya da düz 3 kare uçar, bir kareye atlar; uçarken üstünden geçtiği iki kare de tehlikelidir | Kalktığı kare kırılır |
+| Kızgın Boğa (`bull`) | Kızıl kahve, beyaz boynuzlu, altın burun halkalı | Sekiz yönden birine, çaprazlar dahil, sonuna kadar koşar, saman balyası onu durdurur; o çizgideki her kare tehlikelidir. Başka yolu varken geldiği yere geri koşmaz | Hiçbir şey kırmaz |
 | Köstebek (`mole`) | Sarı baretli, pembe pençeli, toprak yığınında | Toprağa girer, boş bir kareden çıkar; o kare ve dört yanı tehlikelidir | Girdiği yer çukur olur |
 | Kara Karga (`crow`) | Lacivert, kırmızı atkılı, tahtanın arka kenarında durur | Tahtada yer tutmaz, iki kareye taş düşürür | Taş düşen iki kare kırılır |
 
 - Hepsi vuracağı kareleri önceden **mor karelerle** gösterir, üstlerinde kalan hamle sayısı yazar. İki tavuk da birer hamle yapınca vurur ve yeni hedefini seçer; seçebiliyorsa bir tavuğun gidebileceği yeri seçer.
-- Mor karede duran raundu kaybeder. İkisi birden yakalanırsa son oynayan kaybeder, çünkü tehlikeyi en son o gördü. Boss'un üstüne konulamaz.
+- Mor karede duran, yani boss'un geçtiği yolda kalan raundu kaybeder; yalnızca kalkan kurtarır. İkisi birden yakalanırsa son oynayan kaybeder, çünkü tehlikeyi en son o gördü. Boss'un üstüne konulamaz.
 - Rakibin üstüne konmak boss'tan önce sayılır: hamle raundu bitirirse boss vurmaz.
 - Orta botların boss başına 600 rauntunda (`TestBossesAreFair`; ilk başlayanın payı %40 ile %60 arasında kalmak zorundadır):
 
 | Boss | İlk başlayan kazandı | Ortalama hamle | Boss'un bitirdiği raunt |
 |---|---|---|---|
-| Kurbağa Kral | %53 | 14 | %7 |
-| Kızgın Boğa | %57 | 16 | %16 |
-| Köstebek | %52 | 13 | %23 |
-| Kara Karga | %56 | 11 | %37 |
+| Kurbağa Kral | %53 | 14 | %8 |
+| Kızgın Boğa | %58 | 16 | %18 |
+| Köstebek | %53 | 13 | %27 |
+| Kara Karga | %54 | 11 | %41 |
 
-Bu sayılar tahtada güçler varken ölçüldü. Boğa önceden yalnızca satır ve sütun boyunca, hep sonuna kadar koştuğu için tahtanın kenarında kalıyor, koşularının %39'unda geldiği yere dönüyordu. Şimdi koşularının %44'ü çapraz (`TestBullGoesEverywhere`).
+Bu sayılar tahtada güçler varken ölçüldü. Boğa önceden yalnızca satır ve sütun boyunca, hep sonuna kadar koştuğu için tahtanın kenarında kalıyor, koşularının %39'unda geldiği yere dönüyordu. Şimdi koşularının %40'ı çapraz (`TestBullGoesEverywhere`).
 
 Karga üç taş atınca ilk başlayan %61 kazanıyordu, bu yüzden iki taş atar.
 
@@ -49,7 +49,7 @@ Tahtada güçler belirir (`Drop`), üstüne konan alır. Dereceli maçta boss gi
 | Güç | Görünüşü | Ne yapar |
 |---|---|---|
 | Altın kanat (`wings`) | Altın tüylü bir çift kanat, alanın sırtına takılır | Bir kez her yöne, çapraz dahil, 1 ile 3 kare arası uçar. Normal bir hamle onu harcamaz |
-| Kalkan (`shield`) | Mavi tahta kalkan; alanın çevresinde kubbe olur, üstünde kalan el sayısı yazar | Rakip 3 el boyunca üstüne konamaz. Boss vurursa tavuk yerine kalkan kırılır, altındaki kare sağlam kalır, boss geri seker |
+| Kalkan (`shield`) | Mavi beyaz şövalye kalkanı; alan yanında taşır, açılınca çevresinde enerji kubbesi olur | Tavukta bekler, ilk tehlikede kendiliğinden açılır: rakip üstüne konabilecekken ya da boss vururken. Açılınca tavuğun bir sonraki hamlesine kadar, yani **bir el**, ne rakip ne boss zarar verebilir; sonra biter. Boss vurursa altındaki kare sağlam kalır, boss geri seker |
 | Mısır (`corn`) | Yapraklı koçan | Hemen bir hamle daha yapar. Boss bu hamleyi saymaz, çünkü rakip daha cevap vermedi |
 
 - Raunt bir güçle başlar, her 4 hamlede bir yenisi gelir, tahtada en çok 2 tane durur. Olabiliyorsa iki tavuğun da hemen ulaşamayacağı bir kareye konur.
@@ -65,7 +65,7 @@ Yuvarlak halka yoktur, ışık karenin kendisine oturur (`app/mark.gd`, `app/sha
 | Yürü | Mavi kare, köşe çizgileri, gidilecek yöne bakan tavuk ayak izi |
 | Uç | Altın sarısı kare, köşe çizgileri, kanat |
 | GÜM! | Kırmızı, hızlı atan kare; rakibin başının üstünde kırmızı rozet |
-| Boss yolu | Mor kapalı çerçeve; oklar boğanın koştuğu yöne ya da köstebeğin çıktığı yerden dışarı akar |
+| Boss yolu | Mor kapalı çerçeve; oklar boğanın koştuğu, kurbağanın uçtuğu yöne ya da köstebeğin çıktığı yerden dışarı akar |
 | Boss'un ineceği yer | Mor kapalı çerçeve, içe kapanan kareler |
 
 Tehlikeli kareye gidilebiliyorsa hamle işareti küçülür, mor çerçeve çevresinde görünür kalır. Konunca karelerin kenarları dışa doğru parlayıp söner.
@@ -135,7 +135,7 @@ Uygulama Compatibility (OpenGL) ile çizer. [Godot'nun listesine](https://github
 
 120 karenin ortalaması saniyede 40 karenin altında kalırsa `main.gd` sırayla SSAO, parlama ve huzmeleri, sonra çözünürlüğü azaltır.
 
-**Hazır malzemeler** [Poly Haven](https://polyhaven.com/license)'dan gelir ve CC0'dır: ticari kullanım serbesttir, isim yazmak gerekmez. Listesi `app/textures/LICENSE.txt` içindedir; `app/tools/assets.py` indirir ve telefona göre küçültür. Fıçı, kova, sepet, sandık, sulama kabı, merdiven, kütük ve elma da oradandır (`app/tools/props`). Tavuk, boss'lar, kümes ve ağaçlar bizimdir: tavuğun tüyleri tek tek dizilir (`coat`, `cover`).
+**Hazır malzemeler** kalkan dışında [Poly Haven](https://polyhaven.com/license)'dan gelir ve CC0'dır: ticari kullanım serbesttir, isim yazmak gerekmez. Listesi `app/textures/LICENSE.txt` içindedir; `app/tools/assets.py` indirir ve telefona göre küçültür. Fıçı, kova, sepet, sandık, sulama kabı, merdiven, kütük ve elma da oradandır (`app/tools/props`). Tavuk, boss'lar, kümes ve ağaçlar bizimdir: tavuğun tüyleri tek tek dizilir (`coat`, `cover`). Kalkan modeli Kay Lousberg'in [KayKit Adventurers](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) paketindendir (CC0; kırmızısını maviye çevirdik). Enerji kubbesi nojoule'ün [energy-shield](https://github.com/nojoule/energy-shield) gölgelendiricisidir (MIT, lisansı `app/addons/nojoule-energy-shield` içinde): ticari kullanım serbesttir, lisans metni oyunla birlikte durmalıdır.
 
 ## İfadeler ve sohbet
 
@@ -197,8 +197,8 @@ Sunucuda (`internal/store/wallet.go`):
 - Kurallar `internal/duel` içinde, dış dünyaya dokunmaz.
 - Odalar ve süreler `internal/match`, HTTP `internal/api`.
 - Son sözü sunucu söyler; uygulama yalnızca niyet gönderir (`seq` + hedef kare).
-- Maç bilgisindeki `boss` hangi boss olduğunu (`kind`), yerini (`at`, tahtada değilse 0), vuruştan sonra duracağı yeri (`goal`), vuracağı kareleri (`danger`, boşsa daha seçmedi), kaç hamle sonra vuracağını (`wait`) ve boss'ların kırdığı kareleri (`broken`) söyler. Vuruş izlenirken hamle süresi işlemez.
-- `items` tahtadaki güçlerdir (`kind`, `at`); `shield` her koltuğun kalkanının kaç el daha süreceği, `wings` kanadının olup olmadığıdır.
+- Maç bilgisindeki `boss` hangi boss olduğunu (`kind`), yerini (`at`, tahtada değilse -1), vuruştan sonra duracağı yeri (`goal`), vuracağı kareleri (`danger`, boşsa daha seçmedi), kaç hamle sonra vuracağını (`wait`) ve boss'ların kırdığı kareleri (`broken`) söyler. Vuruş izlenirken hamle süresi işlemez.
+- `items` tahtadaki güçlerdir (`kind`, `at`); `bales` saman balyalarının kareleridir; `shield` her koltuğun kalkanıdır (0 yok, 1 bekliyor, 2 açık), `wings` kanadının olup olmadığıdır.
 
 | Çağrı | İş |
 |---|---|

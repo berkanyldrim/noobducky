@@ -86,7 +86,7 @@ type Result struct {
 // Boss is in the way in every mode but ranked.
 type Boss struct {
 	Kind   duel.Kind `json:"kind"`
-	At     int       `json:"at"` // 0: not on the board
+	At     int       `json:"at"` // -1: not on the board
 	Goal   int       `json:"goal"`
 	Danger []int     `json:"danger"` // empty while it has nothing to strike
 	Wait   int       `json:"wait"`   // chicken moves until it strikes
@@ -102,29 +102,30 @@ type Item struct {
 // Snapshot is everything a client needs to draw the match, so one that
 // reconnects or misses an update needs nothing else.
 type Snapshot struct {
-	Code    string    `json:"code"`
-	Mode    Mode      `json:"mode"`
-	Seq     int       `json:"seq"`
-	You     int       `json:"you"`
-	Phase   Phase     `json:"phase"`
-	Players []Player  `json:"players"`
-	Score   [2]int    `json:"score"`
-	Round   int       `json:"round"`
-	Blocked []int     `json:"blocked"`
-	Pos     [2]int    `json:"pos"`
-	Turn    int       `json:"turn"`
-	Moves   [2][]int  `json:"moves"`
-	Last    *Last     `json:"last,omitempty"`
-	Boss    *Boss     `json:"boss,omitempty"`
-	Items   []Item    `json:"items"`
-	Shield  [2]int    `json:"shield"` // how many turns of the rival it still lasts
-	Wings   [2]bool   `json:"wings"`
-	Result  *Result   `json:"result,omitempty"`
-	MsLeft  int64     `json:"ms_left"`
-	Talk    []Line    `json:"talk"`            // newest last, gone when the match ends
-	Chat    bool      `json:"chat"`            // text may be sent
-	Quiet   bool      `json:"quiet,omitempty"` // one blocked the other: no emotes either
-	due     time.Time // for MsLeft
+	Code    string        `json:"code"`
+	Mode    Mode          `json:"mode"`
+	Seq     int           `json:"seq"`
+	You     int           `json:"you"`
+	Phase   Phase         `json:"phase"`
+	Players []Player      `json:"players"`
+	Score   [2]int        `json:"score"`
+	Round   int           `json:"round"`
+	Blocked []int         `json:"blocked"`
+	Pos     [2]int        `json:"pos"`
+	Turn    int           `json:"turn"`
+	Moves   [2][]int      `json:"moves"`
+	Last    *Last         `json:"last,omitempty"`
+	Boss    *Boss         `json:"boss,omitempty"`
+	Items   []Item        `json:"items"`
+	Shield  [2]duel.Guard `json:"shield"` // 1: in hand, 2: protects until the next move
+	Bales   []int         `json:"bales"`  // the blocked tiles with straw, the same for a whole match
+	Wings   [2]bool       `json:"wings"`
+	Result  *Result       `json:"result,omitempty"`
+	MsLeft  int64         `json:"ms_left"`
+	Talk    []Line        `json:"talk"`            // newest last, gone when the match ends
+	Chat    bool          `json:"chat"`            // text may be sent
+	Quiet   bool          `json:"quiet,omitempty"` // one blocked the other: no emotes either
+	due     time.Time     // for MsLeft
 }
 
 type Room struct {
@@ -140,6 +141,7 @@ type Room struct {
 	seq     int
 	round   int
 	first   int
+	bales   uint64
 	boss    int // the first round's, less one; each round has the next
 	score   [2]int
 	missed  [2]int
@@ -158,6 +160,7 @@ func newRoom(h *Hub, code string, m Mode, host Player) *Room {
 	r := &Room{hub: h, code: code, mode: m, players: []Player{host}, phase: Waiting,
 		rng: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))}
 	r.first, r.boss = r.rng.IntN(2), r.rng.IntN(len(duel.Bosses))
+	r.bales = duel.Bales(r.rng)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if m == Online || m == Ranked {
@@ -279,7 +282,7 @@ func (r *Room) seek() {
 
 func (r *Room) startRound() {
 	r.round++
-	r.state = duel.New(r.rng, r.first)
+	r.state = duel.New(r.rng, r.first, r.bales)
 	r.first = 1 - r.first
 	if r.mode != Ranked {
 		r.state.Enter(duel.Bosses[(r.boss+r.round)%len(duel.Bosses)], r.rng)
@@ -426,7 +429,7 @@ func (r *Room) publish() {
 
 func (r *Room) snapshot(seat int) Snapshot {
 	s := Snapshot{Code: r.code, Mode: r.mode, Seq: r.seq, You: seat, Phase: r.phase, Players: slices.Clone(r.players), Score: r.score,
-		Round: r.round, Blocked: []int{}, Pos: r.state.Pos, Turn: r.state.Turn, Moves: [2][]int{{}, {}}, Items: []Item{}, Shield: r.state.Shield, Wings: r.state.Wings, Last: r.last, Result: r.result, due: r.due,
+		Round: r.round, Blocked: []int{}, Pos: r.state.Pos, Turn: r.state.Turn, Moves: [2][]int{{}, {}}, Items: []Item{}, Bales: cells(r.bales), Shield: r.state.Shield, Wings: r.state.Wings, Last: r.last, Result: r.result, due: r.due,
 		Talk: []Line{}, Chat: r.chat(), Quiet: r.quiet}
 	if r.phase != Finished && !r.quiet {
 		s.Talk = append(s.Talk, r.talk...)
@@ -439,7 +442,7 @@ func (r *Room) snapshot(seat int) Snapshot {
 		}
 		s.Moves = [2][]int{r.state.Moves(0), r.state.Moves(1)}
 		for _, it := range r.state.Items {
-			if it.At != 0 {
+			if it.Kind != "" {
 				s.Items = append(s.Items, Item{it.Kind, it.At})
 			}
 		}

@@ -6,10 +6,11 @@ const FALL_TIME := .9
 const GROUND := -.35 ## height of the lawn around it
 const EGG := 1.25 ## size
 var now := 0.0
-static var _tiles: Array[Tile] = [] ## by cell; null in the corners
+static var _tiles: Array[Tile] = [] ## by cell
 var _skins: Array[StandardMaterial3D] = [] ## light and dark
 var _marks: Array[Mark] = []
 var _shown := []
+var _bales: Array[Node3D] = []
 var _items := {} ## what lies on the tiles, by cell
 var _wave := ShaderMaterial.new()
 var _target := Sprite3D.new() ## over a rival that can be hit: its body hides the mark
@@ -30,7 +31,7 @@ static func at(cell: int) -> Vector3:
 
 ## How far a tile is from its rest, after a landing for one.
 static func height(cell: int) -> float:
-	return _tiles[cell].node.position.y if _tiles[cell] and not _tiles[cell].gone else 0.0
+	return _tiles[cell].node.position.y if not _tiles[cell].gone else 0.0
 
 
 func _ready() -> void:
@@ -39,9 +40,6 @@ func _ready() -> void:
 	for i in 2:
 		_skins.append(mesh.surface_get_material(0).duplicate())
 	for cell in Duel.CELLS:
-		_tiles.append(null)
-		if cell in Duel.CORNERS:
-			continue
 		var tile := Tile.new()
 		tile.node = MeshInstance3D.new()
 		tile.node.mesh = mesh
@@ -52,7 +50,11 @@ func _ready() -> void:
 		tile.egg.rotation.y = cell * 2.4
 		tile.egg.position.y = .06
 		tile.node.add_child(tile.egg)
-		_tiles[cell] = tile
+		_tiles.append(tile)
+	for i in 4:
+		_bales.append(load("res://models/bale.scn").instantiate())
+		_tiles[i].node.add_child(_bales[i])
+		_bales[i].position.y = .05
 	for i in 24: # the most moves a chicken can have, with wings
 		_marks.append(Mark.new())
 		add_child(_marks[i])
@@ -83,12 +85,17 @@ func tint(colors: Array) -> void:
 ## Shows a round.
 func reset(duel: Duel) -> void:
 	for cell in Duel.CELLS:
-		if _tiles[cell]:
-			_tiles[cell].gone = duel.broken >> cell & 1
-			_tiles[cell].egg.visible = duel.is_blocked(cell)
-			_tiles[cell].egg.scale = Vector3.ONE * EGG
-			_tiles[cell].going = 1.0
-			_tiles[cell].speed = randf_range(.2, .6)
+		_tiles[cell].gone = duel.broken >> cell & 1
+		_tiles[cell].egg.visible = duel.is_blocked(cell) and not duel.bales >> cell & 1
+		_tiles[cell].egg.scale = Vector3.ONE * EGG
+		_tiles[cell].going = 1.0
+		_tiles[cell].speed = randf_range(.2, .6)
+	var straw := Duel.cells(duel.bales)
+	for i in _bales.size():
+		_bales[i].visible = i < straw.size()
+		if _bales[i].visible:
+			_bales[i].reparent(_tiles[straw[i]].node, false)
+			_bales[i].rotation.y = straw[i] * 1.7
 	for cell in _items.keys():
 		_items[cell].queue_free()
 	_items.clear()
@@ -150,10 +157,9 @@ func push(cell: int, speed: float) -> void:
 ## Shakes the tiles around a landing.
 func shock(where: Vector3, strength := 1.0) -> void:
 	for tile in _tiles:
-		if tile:
-			var d := Vector2(tile.node.position.x - where.x, tile.node.position.z - where.z).length()
-			if d > .5:
-				tile.speed -= 1.6 * strength * exp(-d)
+		var d := Vector2(tile.node.position.x - where.x, tile.node.position.z - where.z).length()
+		if d > .5:
+			tile.speed -= 1.6 * strength * exp(-d)
 
 
 ## Marks where the chicken can go. An empty list hides the marks. `danger` is the
@@ -200,8 +206,7 @@ func _process(dt: float) -> void:
 		_items[cell].position.y = .5 + .05 * sin(now * 3 + cell) + _items[cell].get_meta("up")
 		_items[cell].rotation.y = .7 * sin(now * 1.6 + cell)
 	for tile in _tiles:
-		if tile:
-			_settle(tile, dt)
+		_settle(tile, dt)
 
 
 ## A spring holds each tile in its place.

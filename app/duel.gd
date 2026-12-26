@@ -5,10 +5,11 @@ class_name Duel
 
 const SIZE := 6
 const CELLS := SIZE * SIZE
-const CORNERS: Array[int] = [0, SIZE - 1, CELLS - SIZE, CELLS - 1]
+const NONE := -1 ## no cell
+const CORNERS := 1 | 1 << SIZE - 1 | 1 << CELLS - SIZE | 1 << CELLS - 1
+enum { HELD = 1, RAISED = 2 } ## what a shield does
 const BOSSES: Array[String] = ["frog", "bull", "mole", "crow"]
 const POWERS: Array[String] = ["wings", "shield", "corn"]
-const SHIELD_TURNS := 3
 const ITEM_EVERY := 4 ## chicken moves between two items
 const FAR := 1 << 30 ## beyond any score
 const BOTS := {
@@ -29,22 +30,23 @@ var turn := 0
 var winner := -1
 var reason := "" ## "", "hit" (landed on the rival), "stuck" (the rival has no move) or "boss" (the boss struck the loser)
 ## A boss makes a round harder for both: it shows the cells it will strike before
-## both chickens move, and then strikes. Cell 0, a corner, stands for a boss that is
-## not on the board.
+## both chickens move, and then strikes. The crow is not on the board.
 var boss := "" ## one of BOSSES, or none
-var boss_at := 0
-var goal := 0 ## where it will be after the strike
+var boss_at := NONE
+var goal := NONE ## where it will be after the strike
 var danger := 0 ## the cells it strikes, one bit each; 0 while it has not aimed
 var boss_wait := 0 ## chicken moves until it strikes
 var broken := 0 ## the blocked cells without an egg: a boss broke them
-var boss_was := 0 ## where it stood before its last strike
+var bales := 0 ## the blocked cells with a bale of straw
+var boss_was := NONE ## where it stood before its last strike
 var items := {} ## what lies on the board, by cell. A chicken that lands on one takes it:
-## wings are one move of up to three cells in any direction, with a shield the rival
-## cannot land on it and the boss breaks only the shield, with corn it moves again.
+## wings are one move of up to three cells in any direction, with corn it moves again,
+## and a shield waits for the first danger (HELD), then nothing can harm the chicken
+## until it moves again (RAISED), and it is used up.
 var next_item := 0 ## chicken moves until another one appears
-var shield: Array[int] = [0, 0] ## how many more of the rival's turns it lasts
+var shield: Array[int] = [0, 0] ## 0 without one
 var wings: Array[bool] = [false, false] ## for one move
-var saved: Array[int] = [] ## the seats whose shield broke in the last move
+var saved: Array[int] = [] ## the seats whose shield took the boss's blow in the last move
 
 
 static func _static_init() -> void:
@@ -71,11 +73,23 @@ static func _mask(list: PackedInt32Array) -> int:
 	return mask
 
 
+## Four bales of straw for a match: two anywhere, and two opposite them, so that both
+## sides are alike. No tile gets closed in.
+static func new_bales() -> int:
+	while true:
+		var a := randi() % CELLS
+		var b := randi() % CELLS
+		var there := 1 << a | 1 << b | 1 << CELLS - 1 - a | 1 << CELLS - 1 - b
+		if _count(there) == 4 and range(CELLS).all(func(c: int) -> bool: return _count(reach_mask[c] & ~there) > 2):
+			return there
+	return 0
+
+
 ## The chickens face each other through the centre, out of each other's reach.
-func _init(first := 0) -> void:
+func _init(first := 0, straw := CORNERS) -> void:
 	turn = first
-	for c in CORNERS:
-		blocked |= 1 << c
+	bales = straw
+	blocked = straw
 	while true:
 		var a := randi() % CELLS
 		var b := CELLS - 1 - a
@@ -84,16 +98,17 @@ func _init(first := 0) -> void:
 			return
 
 
-## A round as the server tells it. `lying` are its items.
-static func from_server(gone: Array, at: Array[int], whose: int, in_the_way := {}, lying := [], shields := [0, 0], winged := [false, false]) -> Duel:
-	var d := Duel.new(whose)
-	d.blocked = 0
+## A round as the server tells it. `lying` are its items, `straw` its bales.
+static func from_server(gone: Array, at: Array[int], whose: int, in_the_way := {}, lying := [], shields := [0, 0], winged := [false, false], straw := []) -> Duel:
+	var d := Duel.new(whose, 0)
+	for c in straw:
+		d.bales |= 1 << int(c)
 	for c in gone:
 		d.blocked |= 1 << int(c)
 	d.pos = at
 	d.boss = in_the_way.get("kind", "")
-	d.boss_at = int(in_the_way.get("at", 0))
-	d.goal = int(in_the_way.get("goal", 0))
+	d.boss_at = int(in_the_way.get("at", NONE))
+	d.goal = int(in_the_way.get("goal", NONE))
 	d.boss_wait = int(in_the_way.get("wait", 0))
 	for c in in_the_way.get("danger", []):
 		d.danger |= 1 << int(c)
@@ -148,23 +163,27 @@ func _aims() -> Array:
 		"frog":
 			for c in reach[boss_at]:
 				if _stands(c):
-					out.append([c, 1 << c])
+					var mask := 1 << c
+					if is_fly(boss_at, c): # the tiles it flies over
+						var step := (c - boss_at) / 3
+						for under: int in [boss_at + step, c - step]:
+							if not is_blocked(under):
+								mask |= 1 << under
+					out.append([c, mask])
 		"bull":
 			for step: int in [1, -1, SIZE, -SIZE, SIZE + 1, SIZE - 1, 1 - SIZE, -SIZE - 1]:
-				var end := 0
-				var lane := 0
+				var end := NONE
 				var mask := 0
 				var c := boss_at + step
 				# A step that wraps around the edge would cross more than one column.
-				while c >= 0 and c < CELLS and absi(c % SIZE - (c - step) % SIZE) <= 1:
+				while c >= 0 and c < CELLS and absi(c % SIZE - (c - step) % SIZE) <= 1 and not bales >> c & 1:
 					if not is_blocked(c):
 						mask |= 1 << c
 					if _stands(c): # it runs on to the last tile where it can stand
 						end = c
-						lane = mask
 					c += step
-				if end:
-					out.append([end, lane])
+				if end != NONE:
+					out.append([end, mask])
 			# It does not run straight back while it can go elsewhere.
 			var onward := out.filter(func(a: Array) -> bool: return a[0] != boss_was)
 			if onward:
@@ -180,7 +199,7 @@ func _aims() -> Array:
 		"crow":
 			for c in CELLS:
 				if _free(c):
-					out.append([0, 1 << c])
+					out.append([NONE, 1 << c])
 	return out
 
 
@@ -217,8 +236,8 @@ func _near(c: int) -> bool:
 
 
 ## Lets the boss act when it is time; the seat it catches, or -1. When it catches
-## both, whoever has just moved loses: it saw the most. A shield breaks instead,
-## its tile stays whole, and a boss that would have landed there goes back.
+## both, whoever has just moved loses: it saw the most. A shield saves its
+## holder, its tile stays whole, and a boss that would have landed there goes back.
 func _strike() -> int:
 	if not danger:
 		return -1
@@ -235,7 +254,7 @@ func _strike() -> int:
 		if not shield[seat]:
 			caught = seat
 			continue
-		shield[seat] = 0
+		shield[seat] = RAISED
 		saved.append(seat)
 		if at == goal:
 			end = boss_at
@@ -247,7 +266,7 @@ func _strike() -> int:
 		items.erase(c)
 	boss_was = boss_at
 	boss_at = end
-	goal = 0
+	goal = NONE
 	danger = 0
 	return caught
 
@@ -274,10 +293,21 @@ static func is_fly(a: int, b: int) -> bool:
 	return absi(a % SIZE - b % SIZE) > 1 or absi(a / SIZE - b / SIZE) > 1
 
 
+## The cells a seat's chicken could go to on an empty board.
+func _ways(seat: int) -> PackedInt32Array:
+	return (wide if wings[seat] else reach)[pos[seat]]
+
+
+## Raises a shield when the chicken whose turn it is could land on its holder.
+func _guard() -> void:
+	if shield[1 - turn] == HELD and _ways(turn).has(pos[1 - turn]):
+		shield[1 - turn] = RAISED
+
+
 func moves(seat: int) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	for c in (wide if wings[seat] else reach)[pos[seat]]:
-		if not is_blocked(c) and (not boss_at or c != boss_at) and (not shield[1 - seat] or c != pos[1 - seat]):
+	for c in _ways(seat):
+		if not is_blocked(c) and c != boss_at and (not shield[1 - seat] or c != pos[1 - seat]):
 			out.append(c)
 	return out
 
@@ -293,7 +323,8 @@ func play(to: int) -> bool:
 	blocked |= 1 << pos[turn]
 	if not reach[pos[turn]].has(to):
 		wings[turn] = false
-	shield[turn] = maxi(0, shield[turn] - 1)
+	if shield[turn] == RAISED:
+		shield[turn] = 0
 	next_item = maxi(0, next_item - 1)
 	pos[turn] = to
 	if to == pos[rival]:
@@ -305,8 +336,9 @@ func play(to: int) -> bool:
 	if got == "wings":
 		wings[turn] = true
 	elif got == "shield":
-		shield[turn] = SHIELD_TURNS
+		shield[turn] = HELD
 	elif got == "corn" and moves(turn):
+		_guard()
 		return true # the boss does not count this move: the rival has yet to answer
 	var caught := _strike()
 	if caught >= 0:
@@ -317,6 +349,7 @@ func play(to: int) -> bool:
 		reason = "stuck"
 	else:
 		turn = rival
+		_guard()
 	return true
 
 
@@ -341,7 +374,8 @@ func choose(level: String) -> int:
 	return pick.pick_random()
 
 
-## What a chicken holds, as one number: 1 for wings, and 2 for each turn of the shield.
+## What a chicken holds, as one number: 1 for wings, plus 2 for a shield in
+## hand and 4 for a raised one.
 func _gear(seat: int) -> int:
 	return int(wings[seat]) + 2 * shield[seat]
 
@@ -349,8 +383,8 @@ func _gear(seat: int) -> int:
 ## The score of a move to `to` for the chicken that makes it. An item it takes needs
 ## no note: nobody comes back to a tile.
 func _try(to: int, me: int, rival: int, gone: int, depth: int, lo: int, hi: int, at: int, end: int, hits: int, wreck: int, count: int, mine: int, theirs: int) -> int:
-	if mine > 1:
-		mine -= 2
+	if mine > 3: # its shield was up
+		mine -= 4
 	if mine & 1 and not reach_mask[me] >> to & 1:
 		mine -= 1
 	if items.has(to):
@@ -358,10 +392,14 @@ func _try(to: int, me: int, rival: int, gone: int, depth: int, lo: int, hi: int,
 			"wings":
 				mine |= 1
 			"shield":
-				mine = mine & 1 | 2 * SHIELD_TURNS
+				mine = mine & 1 | 2
 			"corn":
-				if (wide_mask if mine & 1 else reach_mask)[to] & ~(gone | 1 << at | (1 << rival if theirs > 1 else 0)):
+				if (wide_mask if mine & 1 else reach_mask)[to] & ~(gone | 1 << (at & 63) | (1 << rival if theirs > 1 else 0)):
+					if theirs & 2 and (wide_mask if mine & 1 else reach_mask)[to] >> rival & 1:
+						theirs += 2
 					return _search(to, rival, gone, depth - 1, lo, hi, at, end, hits, wreck, count, mine, theirs)
+	if mine & 2 and (wide_mask if theirs & 1 else reach_mask)[rival] >> to & 1:
+		mine += 2
 	return -_search(rival, to, gone, depth - 1, -hi, -lo, at, end, hits, wreck, count - 1, theirs, mine)
 
 
@@ -374,7 +412,7 @@ func _search(me: int, rival: int, gone: int, depth: int, lo: int, hi: int, at: i
 		if hits >> rival & 1:
 			if theirs < 2:
 				return 1000 + depth
-			theirs &= 1
+			theirs = theirs & 1 | 4
 			wreck &= ~(1 << rival)
 			if rival == end:
 				at = home
@@ -382,14 +420,14 @@ func _search(me: int, rival: int, gone: int, depth: int, lo: int, hi: int, at: i
 		if hits >> me & 1:
 			if mine < 2:
 				return -1000 - depth
-			mine &= 1
+			mine = mine & 1 | 4
 			wreck &= ~(1 << me)
 			if me == end:
 				at = home
 				wreck = 0
 		gone |= wreck
 		hits = 0
-	var shut := gone | 1 << at # not on the board: that is a corner
+	var shut := gone | 1 << (at & 63) # not on the board: that is no cell
 	if theirs > 1:
 		shut |= 1 << rival
 	var free := (wide_mask if mine & 1 else reach_mask)[me] & ~shut
@@ -398,7 +436,7 @@ func _search(me: int, rival: int, gone: int, depth: int, lo: int, hi: int, at: i
 	if free >> rival & 1:
 		return 1000 + depth
 	if depth == 0:
-		var v := _count(free) - _count((wide_mask if theirs & 1 else reach_mask)[rival] & ~(gone | 1 << at))
+		var v := _count(free) - _count((wide_mask if theirs & 1 else reach_mask)[rival] & ~(gone | 1 << (at & 63)))
 		v += 2 * ((mine & 1) + int(mine > 1) - (theirs & 1) - int(theirs > 1))
 		if count == 1 and hits >> rival & 1 and theirs < 2: # it has moved already and will be struck
 			v += 500

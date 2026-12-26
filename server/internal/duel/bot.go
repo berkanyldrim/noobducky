@@ -89,5 +89,5 @@ func (s *State) gear(seat int) (n int) {
 	if s.Wings[seat] {
 		n++
 	}
-	return n + min(1, s.Shield[seat])
+	return n + min(1, int(s.Shield[seat]))
 }

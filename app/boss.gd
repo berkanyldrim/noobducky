@@ -7,7 +7,7 @@ const TIME := .75 ## seconds until a strike lands
 const DANGER := Color(2.0, .3, 2.0) ## above 1 it glows
 const PERCH := Vector3(0, .12, -3.2) ## the crow's place, on the far side of the frame
 const WORDS := {
-	"frog": {"name": "Kurbağa Kral", "warn": "Mor kareden uzak dur, kral oraya atlayacak", "now": "Kral geliyor!", "won": "Kral rakibinin üstüne atladı.", "lost": "Kral senin üstüne atladı."},
+	"frog": {"name": "Kurbağa Kral", "warn": "Mor karelerden uzak dur, kral oradan geçecek", "now": "Kral geliyor!", "won": "Kral rakibinin üstüne atladı.", "lost": "Kral senin üstüne atladı."},
 	"bull": {"name": "Kızgın Boğa", "warn": "Mor yoldan çekil, boğa oradan koşacak", "now": "Boğa koşuyor!", "won": "Boğa rakibini savurdu.", "lost": "Boğa seni savurdu."},
 	"mole": {"name": "Köstebek", "warn": "Mor karelerden uzak dur, köstebek orada çıkacak", "now": "Köstebek kazıyor!", "won": "Köstebek rakibini havaya fırlattı.", "lost": "Köstebek seni havaya fırlattı."},
 	"crow": {"name": "Kara Karga", "warn": "Mor karelerden uzak dur, oraya taş düşecek", "now": "Taşlar düşüyor!", "won": "Karganın taşı rakibine geldi.", "lost": "Karganın taşı sana geldi."},
@@ -78,7 +78,7 @@ func use_font(font: Font) -> void:
 
 ## Where a boss stands: the crow is not on the board.
 static func home(cell: int) -> Vector3:
-	return Board.at(cell) + Vector3.UP * Chicken.REST if cell else PERCH
+	return Board.at(cell) + Vector3.UP * Chicken.REST if cell != Duel.NONE else PERCH
 
 
 ## Shows the boss of a round where it stands, and what it aims at.
@@ -109,7 +109,7 @@ func aim(duel: Duel) -> void:
 	_from = Board.at(duel.boss_at)
 	_to = Board.at(duel.goal)
 	for i in _marks.size():
-		_counts[i].visible = i < cells.size() and (not duel.goal or cells[i] == duel.goal)
+		_counts[i].visible = i < cells.size() and (duel.goal == Duel.NONE or cells[i] == duel.goal)
 		if i >= cells.size():
 			_marks[i].hide()
 			continue
@@ -118,10 +118,10 @@ func aim(duel: Duel) -> void:
 		_counts[i].text = str(duel.boss_wait)
 		if not fresh:
 			continue
-		# Arrows run along the bull's way, and away from where the mole comes up.
-		var way := _to - _from if kind == "bull" else here - _to
-		if kind == "bull" or kind == "mole" and cells[i] != duel.goal:
-			_marks[i].put(cells[i], Mark.LANE, way, .08 * here.distance_to(_from if kind == "bull" else _to))
+		# Arrows run along the boss's way, and away from where the mole comes up.
+		var way := here - _to if kind == "mole" else _to - _from
+		if kind == "bull" or kind != "crow" and cells[i] != duel.goal:
+			_marks[i].put(cells[i], Mark.LANE, way, .08 * here.distance_to(_to if kind == "mole" else _from))
 		else:
 			_marks[i].put(cells[i], Mark.BLAST)
 	for dart in _darts:
