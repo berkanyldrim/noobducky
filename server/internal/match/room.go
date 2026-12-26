@@ -93,6 +93,12 @@ type Boss struct {
 	Broken []int     `json:"broken"` // the blocked tiles without an egg
 }
 
+// Item lies on the board in every mode but ranked.
+type Item struct {
+	Kind duel.Power `json:"kind"`
+	At   int        `json:"at"`
+}
+
 // Snapshot is everything a client needs to draw the match, so one that
 // reconnects or misses an update needs nothing else.
 type Snapshot struct {
@@ -110,6 +116,9 @@ type Snapshot struct {
 	Moves   [2][]int  `json:"moves"`
 	Last    *Last     `json:"last,omitempty"`
 	Boss    *Boss     `json:"boss,omitempty"`
+	Items   []Item    `json:"items"`
+	Shield  [2]int    `json:"shield"` // how many turns of the rival it still lasts
+	Wings   [2]bool   `json:"wings"`
 	Result  *Result   `json:"result,omitempty"`
 	MsLeft  int64     `json:"ms_left"`
 	Talk    []Line    `json:"talk"`            // newest last, gone when the match ends
@@ -274,6 +283,7 @@ func (r *Room) startRound() {
 	r.first = 1 - r.first
 	if r.mode != Ranked {
 		r.state.Enter(duel.Bosses[(r.boss+r.round)%len(duel.Bosses)], r.rng)
+		r.state.Drop(r.rng)
 	}
 	r.phase, r.last, r.result = Playing, nil, nil
 	r.nextTurn(0)
@@ -324,6 +334,9 @@ func (r *Room) play(to int, auto bool) error {
 			pause = bossPause
 		}
 		r.state.Aim(r.rng)
+		if r.mode != Ranked {
+			r.state.Drop(r.rng)
+		}
 		r.nextTurn(pause)
 		return nil
 	}
@@ -413,7 +426,7 @@ func (r *Room) publish() {
 
 func (r *Room) snapshot(seat int) Snapshot {
 	s := Snapshot{Code: r.code, Mode: r.mode, Seq: r.seq, You: seat, Phase: r.phase, Players: slices.Clone(r.players), Score: r.score,
-		Round: r.round, Blocked: []int{}, Pos: r.state.Pos, Turn: r.state.Turn, Moves: [2][]int{{}, {}}, Last: r.last, Result: r.result, due: r.due,
+		Round: r.round, Blocked: []int{}, Pos: r.state.Pos, Turn: r.state.Turn, Moves: [2][]int{{}, {}}, Items: []Item{}, Shield: r.state.Shield, Wings: r.state.Wings, Last: r.last, Result: r.result, due: r.due,
 		Talk: []Line{}, Chat: r.chat(), Quiet: r.quiet}
 	if r.phase != Finished && !r.quiet {
 		s.Talk = append(s.Talk, r.talk...)
@@ -425,6 +438,11 @@ func (r *Room) snapshot(seat int) Snapshot {
 			}
 		}
 		s.Moves = [2][]int{r.state.Moves(0), r.state.Moves(1)}
+		for _, it := range r.state.Items {
+			if it.At != 0 {
+				s.Items = append(s.Items, Item{it.Kind, it.At})
+			}
+		}
 		if b := r.state.Boss; b.Kind != "" {
 			s.Boss = &Boss{b.Kind, b.At, b.Goal, cells(b.Danger), b.Wait, cells(r.state.Broken)}
 		}

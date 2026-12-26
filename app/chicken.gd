@@ -16,6 +16,9 @@ var _tone := Color.WHITE ## of its feathers
 var _path: Tween
 var _hat: Node3D ## null without one
 var _comb: Node3D
+var _wings: Node3D ## golden ones, while it holds them
+var _dome: MeshInstance3D ## its shield
+var _turns: Label3D ## how long the shield lasts
 var _egg: Node3D ## the one that broke on its head
 
 
@@ -60,6 +63,30 @@ func wear(loadout: Dictionary) -> void:
 	_stars.position.y = .75
 	add_child(_stars)
 	_splash = load(scene_path("splash", on.splash))
+	_wings = load("res://models/wings.scn").instantiate()
+	_wings.position = Vector3(0, .5, -.26)
+	_wings.scale = Vector3.ONE * 1.8
+	add_child(_wings)
+	_dome = MeshInstance3D.new()
+	_dome.mesh = SphereMesh.new()
+	_dome.mesh.radius = .62
+	_dome.mesh.height = 1.24
+	_dome.position.y = .42
+	_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dome.material_override = ShaderMaterial.new()
+	_dome.material_override.shader = preload("res://shaders/dome.gdshader")
+	add_child(_dome)
+	_turns = Label3D.new()
+	_turns.font = ThemeDB.get_project_theme().default_font
+	_turns.font_size = 80
+	_turns.outline_size = 26
+	_turns.pixel_size = .005
+	_turns.outline_modulate = Color("0f3f7a")
+	_turns.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_turns.modulate = Color("9fe4ff")
+	_turns.position.y = .95
+	_dome.add_child(_turns)
+	hold(false, 0)
 	for item in catalog().items:
 		if item.slot == "color" and item.id == on.color:
 			_tone = Color(item.body)
@@ -78,7 +105,30 @@ func _paint(model: Node, colors: Dictionary) -> void:
 				m.set_surface_override_material(i, mat)
 
 
+## Shows the powers it has: wings, and how many turns its shield still lasts.
+func hold(wings: bool, shield: int) -> void:
+	_wings.visible = wings
+	if shield and not _dome.visible:
+		create_tween().tween_property(_dome, "scale", Vector3.ONE, .4).from(Vector3.ONE * .2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_dome.visible = shield > 0
+	_dome.material_override.set_shader_parameter("flash", 0.0)
+	_turns.text = str(shield)
+
+
+## The shield takes a blow and is gone.
+func lose_shield() -> void:
+	Sound.play("shield")
+	Sound.play("crack")
+	_turns.text = ""
+	var t := create_tween()
+	t.tween_method(func(k: float) -> void: _dome.material_override.set_shader_parameter("flash", k), 1.0, 0.0, .3)
+	t.parallel().tween_property(_dome, "scale", Vector3.ONE * 1.5, .3).set_ease(Tween.EASE_OUT)
+	t.tween_callback(_dome.hide)
+
+
 func _process(dt: float) -> void:
+	for i in 2 if _wings and _wings.visible else 0:
+		_wings.get_child(i).rotation.y = (1 - 2 * i) * (.35 + .35 * sin(Time.get_ticks_msec() * .012))
 	rotation.y = lerp_angle(rotation.y, facing, minf(1, dt * 11))
 
 
@@ -88,6 +138,7 @@ func stand(at: Vector3) -> void:
 		_path.kill()
 	position = at + Vector3.UP * REST
 	_stars.hide()
+	hold(false, 0)
 	_clean()
 	_anim.stop() # no blending: it may have been upside down
 	calm()

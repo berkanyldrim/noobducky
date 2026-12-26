@@ -104,8 +104,6 @@ func follow(duel: Duel) -> void:
 
 func aim(duel: Duel) -> void:
 	var cells := Duel.cells(0 if duel.reason else duel.danger)
-	if cells and not _aimed:
-		Sound.play("warn")
 	var fresh := not _aimed
 	_aimed = not cells.is_empty()
 	_from = Board.at(duel.boss_at)
@@ -168,6 +166,15 @@ func strike(to: Vector3, cells: PackedInt32Array) -> void:
 		_now = 0
 		_busy = false
 		position = to)
+
+
+## Thrown back by a shield.
+func bounce(to: Vector3) -> void:
+	var from := position
+	_path = create_tween()
+	_path.tween_method(func(k: float) -> void:
+		position = from.lerp(to, k) + Vector3.UP * 3 * k * (1 - k), 0.0, 1.0, .5)
+	_path.tween_callback(func() -> void: _now = 0)
 
 
 func _process(dt: float) -> void:

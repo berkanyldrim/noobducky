@@ -22,7 +22,7 @@ Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar o
 | Boss | Görünüşü | Ne yapar | Tahtaya etkisi |
 |---|---|---|---|
 | Kurbağa Kral (`frog`) | Mor, taçlı, asık suratlı kurbağa | Tavuk gibi 1 kare yürür ya da düz 3 kare uçar, bir kareye atlar | Kalktığı kare kırılır |
-| Kızgın Boğa (`bull`) | Kızıl kahve, beyaz boynuzlu, altın burun halkalı | Durduğu satır ya da sütunda bir yöne sonuna kadar koşar; yoldaki her kare tehlikelidir | Hiçbir şey kırmaz |
+| Kızgın Boğa (`bull`) | Kızıl kahve, beyaz boynuzlu, altın burun halkalı | Sekiz yönden birine, çaprazlar dahil, sonuna kadar koşar; yoldaki her kare tehlikelidir. Başka yolu varken geldiği yere geri koşmaz | Hiçbir şey kırmaz |
 | Köstebek (`mole`) | Sarı baretli, pembe pençeli, toprak yığınında | Toprağa girer, boş bir kareden çıkar; o kare ve dört yanı tehlikelidir | Girdiği yer çukur olur |
 | Kara Karga (`crow`) | Lacivert, kırmızı atkılı, tahtanın arka kenarında durur | Tahtada yer tutmaz, iki kareye taş düşürür | Taş düşen iki kare kırılır |
 
@@ -33,12 +33,28 @@ Neden bu kural: botların 3.000 maçında ilk başlayan %54 kazandı, rauntlar o
 
 | Boss | İlk başlayan kazandı | Ortalama hamle | Boss'un bitirdiği raunt |
 |---|---|---|---|
-| Kurbağa Kral | %48 | 16 | %13 |
-| Kızgın Boğa | %55 | 18 | %42 |
-| Köstebek | %52 | 14 | %40 |
-| Kara Karga | %55 | 12 | %56 |
+| Kurbağa Kral | %53 | 14 | %7 |
+| Kızgın Boğa | %57 | 16 | %16 |
+| Köstebek | %52 | 13 | %23 |
+| Kara Karga | %56 | 11 | %37 |
+
+Bu sayılar tahtada güçler varken ölçüldü. Boğa önceden yalnızca satır ve sütun boyunca, hep sonuna kadar koştuğu için tahtanın kenarında kalıyor, koşularının %39'unda geldiği yere dönüyordu. Şimdi koşularının %44'ü çapraz (`TestBullGoesEverywhere`).
 
 Karga üç taş atınca ilk başlayan %61 kazanıyordu, bu yüzden iki taş atar.
+
+### Güçler
+
+Tahtada güçler belirir (`Drop`), üstüne konan alır. Dereceli maçta boss gibi bunlar da **yoktur**: lig puanı şansa bağlı olmasın.
+
+| Güç | Görünüşü | Ne yapar |
+|---|---|---|
+| Altın kanat (`wings`) | Altın tüylü bir çift kanat, alanın sırtına takılır | Bir kez her yöne, çapraz dahil, 1 ile 3 kare arası uçar. Normal bir hamle onu harcamaz |
+| Kalkan (`shield`) | Mavi tahta kalkan; alanın çevresinde kubbe olur, üstünde kalan el sayısı yazar | Rakip 3 el boyunca üstüne konamaz. Boss vurursa tavuk yerine kalkan kırılır, altındaki kare sağlam kalır, boss geri seker |
+| Mısır (`corn`) | Yapraklı koçan | Hemen bir hamle daha yapar. Boss bu hamleyi saymaz, çünkü rakip daha cevap vermedi |
+
+- Raunt bir güçle başlar, her 4 hamlede bir yenisi gelir, tahtada en çok 2 tane durur. Olabiliyorsa iki tavuğun da hemen ulaşamayacağı bir kareye konur.
+- Boss güç duran bir karede durmaz; karganın taşı düştüğü karedeki gücü yok eder.
+- Hareket kuralı değişmedi: kanat, tek hamlelik bir istisnadır.
 
 ### Karelerdeki işaretler
 
@@ -56,7 +72,7 @@ Tehlikeli kareye gidilebiliyorsa hamle işareti küçülür, mor çerçeve çevr
 
 ### Ses
 
-`app/sound.gd` çalar, dosyaları `python3 app/tools/sounds.py` üretir. Hayvan, kanat, vuruş ve taş sesleri bigsoundbank.com'daki CC0 kayıtlardan kesilir (liste `app/sounds/LICENSE.txt`); kazanma ve kaybetme ezgileri ile arayüz sesleri kodla üretilir. Arka plan müziği yoktur (Beko, 2026-12-25). Ses profildeki **Ayarlar** sekmesinden ya da maçtaki hoparlör düğmesinden kapatılır; seçim telefonda saklanır.
+`app/sound.gd` çalar, dosyaları `python3 app/tools/sounds.py` üretir. Hayvan, kanat, vuruş ve taş sesleri bigsoundbank.com'daki CC0 kayıtlardan kesilir (liste `app/sounds/LICENSE.txt`); kalanı kodla üretilen hışırtıdır. Müzik, ezgi, çan ve düğme sesi yoktur (Beko, 2026-12-25 ve 26): yalnızca hayvanların ve eşyaların çıkardığı sesler duyulur. Ses profildeki **Ayarlar** sekmesinden ya da maçtaki hoparlör düğmesinden kapatılır; seçim telefonda saklanır.
 
 ### Kazanma sahnesi
 
@@ -182,6 +198,7 @@ Sunucuda (`internal/store/wallet.go`):
 - Odalar ve süreler `internal/match`, HTTP `internal/api`.
 - Son sözü sunucu söyler; uygulama yalnızca niyet gönderir (`seq` + hedef kare).
 - Maç bilgisindeki `boss` hangi boss olduğunu (`kind`), yerini (`at`, tahtada değilse 0), vuruştan sonra duracağı yeri (`goal`), vuracağı kareleri (`danger`, boşsa daha seçmedi), kaç hamle sonra vuracağını (`wait`) ve boss'ların kırdığı kareleri (`broken`) söyler. Vuruş izlenirken hamle süresi işlemez.
+- `items` tahtadaki güçlerdir (`kind`, `at`); `shield` her koltuğun kalkanının kaç el daha süreceği, `wings` kanadının olup olmadığıdır.
 
 | Çağrı | İş |
 |---|---|

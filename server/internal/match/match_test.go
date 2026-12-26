@@ -50,6 +50,9 @@ func TestFriendMatch(t *testing.T) {
 					t.Fatalf("boss %+v, moves %v", s.Boss, s.Moves)
 				}
 				kinds[s.Round%2] = s.Boss.Kind
+				if s.Last == nil && len(s.Items) != 1 {
+					t.Fatalf("a round starts with %d items", len(s.Items))
+				}
 				if err := r.Move(id[1-s.Turn], s.Seq, s.Moves[s.Turn][0]); !errors.Is(err, ErrStale) {
 					t.Fatalf("moved out of turn: %v", err)
 				}
@@ -188,8 +191,8 @@ func TestRankedSeek(t *testing.T) {
 		}
 		time.Sleep(startWait)
 		synctest.Wait()
-		if s := <-a; s.Phase != Playing || s.Boss != nil {
-			t.Fatalf("a boss in a ranked match: %+v", s)
+		if s := <-a; s.Phase != Playing || s.Boss != nil || len(s.Items) != 0 {
+			t.Fatalf("a boss or an item in a ranked match: %+v", s)
 		}
 		if err := h.Leave(r.Code(), "a"); err != nil {
 			t.Fatal(err)

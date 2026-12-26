@@ -5,6 +5,11 @@ extends Node3D
 const WINS := 2
 const BOT := {"color": "brown", "hat": "straw", "neck": "scarf_red"} # as on the server
 const MAX_WIDTH := 480.0
+const TAKEN := { # what an item does, for the player and for the rival
+	"wings": ["Altın kanat! Bir kez her yöne 3 kareye kadar uçarsın", "%s altın kanat aldı: her yöne 3 kare uçabilir"],
+	"shield": ["Kalkan! Rakibin 3 el üstüne konamaz", "%s kalkan aldı: 3 el üstüne konamazsın"],
+	"corn": ["Mısır! Bir hamle daha yap", "%s mısır yedi, bir daha oynuyor"],
+}
 const MENU_CELL := 20 ## where the player's chicken stands behind the menu
 
 var mode := "" ## "" in the menu, "bot", or a mode of the server
@@ -29,6 +34,7 @@ var _frames := 0
 var _took := 0.0
 var _still := false ## the phone asks for less motion
 var _alike := false ## the two chickens have one colour
+var _note := "" ## what the last move picked up
 var _party := 0 ## the round whose end is celebrated
 
 @onready var board: Board = $Board
@@ -177,6 +183,7 @@ func start_round() -> void:
 	first = 1 - first
 	_boss = (_boss + 1) % Duel.BOSSES.size()
 	next.enter(Duel.BOSSES[_boss])
+	next.drop()
 	place(next)
 	next_turn()
 
@@ -188,7 +195,15 @@ func place(there: Duel) -> void:
 	boss.follow(duel)
 	for i in 2:
 		chickens[i].stand(Board.at(duel.pos[i]))
+	_note = ""
+	show_gear()
 	face_off()
+
+
+## The powers that the chickens hold. A shield that the boss breaks is there until it strikes.
+func show_gear() -> void:
+	for i in 2:
+		chickens[i].hold(duel.wings[i], maxi(duel.shield[i], int(duel.saved.has(i))))
 
 
 func _on_next() -> void:
@@ -303,7 +318,7 @@ func follow() -> void:
 	var s := latest
 	if s.seq <= sent_seq:
 		return
-	var there := Duel.from_server(s.blocked, [int(in_seats(s.pos)[0]), int(in_seats(s.pos)[1])] as Array[int], seat(s.turn), s.get("boss", {}))
+	var there := Duel.from_server(s.blocked, [int(in_seats(s.pos)[0]), int(in_seats(s.pos)[1])] as Array[int], seat(s.turn), s.get("boss", {}), s.items, in_seats(s.shield), in_seats(s.wings))
 	var last: Variant = s.get("last")
 	if s.round != shown_round:
 		shown_round = s.round
@@ -318,6 +333,8 @@ func follow() -> void:
 		duel.danger = there.danger
 		duel.boss_wait = there.boss_wait
 		boss.aim(duel)
+	duel.items = there.items
+	board.serve(duel.items)
 	score.assign(in_seats(s.score))
 	if s.get("result") and not duel.reason:
 		duel.reason = s.result.reason
@@ -368,10 +385,13 @@ func play(to: int) -> void:
 	var me := duel.turn
 	var from := duel.pos[me]
 	var lair := duel.boss_at
+	var end := duel.goal
 	var aimed := duel.danger
+	var got: String = duel.items.get(to, "")
 	if busy or not duel.play(to):
 		return
 	busy = true
+	_note = ""
 	show_state()
 	var chicken := chickens[me]
 	var a := Board.at(from)
@@ -406,6 +426,11 @@ func play(to: int) -> void:
 	Sound.play("land" if fly else "step", .08)
 	if fly:
 		board.dust(b)
+	if got:
+		board.take(to)
+		Sound.play(got)
+		_note = TAKEN[got][0] if me == 0 else TAKEN[got][1] % names[1]
+	show_gear()
 	if duel.reason == "hit":
 		if not await knock_off(chickens[1 - me], b, b - a, id):
 			return
@@ -413,7 +438,7 @@ func play(to: int) -> void:
 		return
 	if duel.danger == aimed:
 		boss.aim(duel)
-	elif not await boss_strikes(lair, Duel.cells(aimed), id):
+	elif not await boss_strikes(lair, end, Duel.cells(aimed), id):
 		return
 	busy = false
 	if duel.reason:
@@ -425,26 +450,32 @@ func play(to: int) -> void:
 		if mode == "bot": # online the server aims
 			duel.aim()
 			boss.aim(duel)
+			duel.drop()
+			board.serve(duel.items)
 	next_turn()
 	if online():
 		follow()
 
 
-## The boss strikes `cells`: tiles break, and whoever it catches is thrown off.
-func boss_strikes(from: int, cells: PackedInt32Array, id: int) -> bool:
+## The boss strikes `cells`: tiles break, and whoever it catches is thrown off. A
+## shield throws it back when it would land on one.
+func boss_strikes(from: int, end: int, cells: PackedInt32Array, id: int) -> bool:
 	var a := Boss.home(from)
-	var b := Boss.home(duel.boss_at)
+	var b := Boss.home(end)
+	var thrown := end != duel.boss_at
+	if thrown:
+		b = b.move_toward(a, .8) if duel.boss == "bull" else b + Vector3.UP * 1.05
 	var hurt: Chicken = chickens[1 - duel.winner] if duel.reason == "boss" else null
 	var where := Board.at(duel.pos[1 - duel.winner]) if hurt else b
 	boss.aim(duel) # takes the old marks away
 	boss.strike(b, cells)
-	if duel.boss in ["frog", "mole"]:
+	if duel.boss in ["frog", "mole"] and not thrown:
 		board.push(from, -2)
 		board.drop(from)
 	if from:
 		board.dust(a)
 		board.shock(a, .9)
-	if hurt and cells.has(duel.pos[duel.winner]): # both are in its way, but the winner jumps clear
+	if hurt and cells.has(duel.pos[duel.winner]) and not duel.saved.has(duel.winner): # both are in its way, but the winner jumps clear
 		var lucky := duel.pos[duel.winner]
 		chickens[duel.winner].act("fly")
 		chickens[duel.winner].travel(Board.at(lucky), .1, Boss.TIME, 1.4, .75 if lucky == duel.boss_at else 0.0)
@@ -452,13 +483,17 @@ func boss_strikes(from: int, cells: PackedInt32Array, id: int) -> bool:
 	if not await wait(Boss.TIME * (a.distance_to(where) / a.distance_to(b) if hurt and duel.boss == "bull" else 1.0), id):
 		return false
 	Sound.play("stone" if duel.boss == "crow" else "land")
+	for i in duel.saved:
+		chickens[i].lose_shield()
+	if thrown:
+		boss.bounce(Boss.home(duel.boss_at))
 	board.wave(b if from else Board.at(cells[0]), 1)
-	for cell in cells if duel.boss == "crow" else PackedInt32Array([duel.boss_at]):
+	for cell in cells if duel.boss == "crow" else PackedInt32Array([end]):
 		board.push(cell, -3)
 		board.shock(Board.at(cell), 1.2)
 		if duel.boss != "crow":
 			board.dust(Board.at(cell))
-		elif not hurt or cell != duel.pos[duel.winner]:
+		elif duel.broken >> cell & 1 and (not hurt or cell != duel.pos[duel.winner]):
 			board.drop(cell)
 	if hurt:
 		return await knock_off(hurt, where, where - a, id)
@@ -469,6 +504,7 @@ func boss_strikes(from: int, cells: PackedInt32Array, id: int) -> bool:
 func knock_off(chicken: Chicken, from: Vector3, push: Vector3, id: int) -> bool:
 	# In front of the board or behind it: the sides are out of the picture.
 	var side := Vector3(clampf(from.x + signf(push.x) * .7, -2.6, 2.6), Board.GROUND, 3.95 if from.z > -1 else -3.95)
+	chicken.hold(false, 0)
 	chicken.act("fall")
 	chicken.travel(side, 0, .95, 2)
 	board.burst(chicken.new_plumes(18), from + Vector3.UP * .6)
@@ -513,10 +549,9 @@ func pose_end() -> void:
 	chickens[duel.winner].act("win")
 	if not duel.reason in ["hit", "boss"]:
 		chickens[1 - duel.winner].act("sad")
-	# After the last round the jingle and the egg wait for the stage.
+	# After the last round the egg waits for the stage.
 	if latest.phase == "finished" if online() else score.max() == WINS:
 		return
-	Sound.play("round_lost" if duel.winner else "round_won")
 	if not duel.reason in ["hit", "boss"]:
 		chickens[1 - duel.winner].egg(.4)
 
@@ -539,7 +574,8 @@ func celebrate() -> void:
 		if id == game:
 			set_stage(true)
 			stage.open(chickens, duel.winner, names, _still)
-			Sound.play("lost" if duel.winner else "won")
+			if duel.winner == 0: # an egg breaks on a loser's head
+				Sound.play("won")
 			fit()
 			show_state())
 	t.tween_property(veil, "modulate:a", 0, .4)
@@ -585,11 +621,11 @@ func show_state() -> void:
 	if over:
 		%Message.text = ending()
 	elif my_turn():
-		%Message.text = "Rakibe dokun: GÜM!" if mine.has(duel.pos[1]) else Boss.WORDS[duel.boss].warn if duel.danger else "Sıra sende: ışıklı bir kareye dokun"
+		%Message.text = "Rakibe dokun: GÜM!" if mine.has(duel.pos[1]) else _note if _note == TAKEN.corn[0] else Boss.WORDS[duel.boss].warn if duel.danger else _note if _note else "Altın kanadın var: her yöne 3 kareye kadar uçabilirsin" if duel.wings[0] else "Sıra sende: ışıklı bir kareye dokun"
 	elif duel.reason:
 		%Message.text = "GÜM!" if duel.reason == "hit" else Boss.WORDS[duel.boss].now if duel.reason == "boss" else ""
 	elif duel.turn == 1:
-		%Message.text = "%s düşünüyor…" % names[1]
+		%Message.text = _note if _note else "%s düşünüyor…" % names[1]
 
 
 func ending() -> String:

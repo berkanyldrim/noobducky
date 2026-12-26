@@ -69,7 +69,6 @@ func _process(_dt: float) -> void:
 	if left == _shown:
 		return
 	_shown = left
-	Sound.play("tick" if left else "go")
 	var count: Label = $Count
 	count.text = str(left)
 	if DisplayServer.accessibility_should_reduce_animation() != 1:

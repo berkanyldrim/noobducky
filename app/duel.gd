@@ -7,6 +7,9 @@ const SIZE := 6
 const CELLS := SIZE * SIZE
 const CORNERS: Array[int] = [0, SIZE - 1, CELLS - SIZE, CELLS - 1]
 const BOSSES: Array[String] = ["frog", "bull", "mole", "crow"]
+const POWERS: Array[String] = ["wings", "shield", "corn"]
+const SHIELD_TURNS := 3
+const ITEM_EVERY := 4 ## chicken moves between two items
 const FAR := 1 << 30 ## beyond any score
 const BOTS := {
 	"easy": {"depth": 1, "slip": .3},
@@ -17,6 +20,8 @@ const BOTS := {
 ## Where a chicken can go from each cell of a full board, as lists and as bit masks.
 static var reach: Array[PackedInt32Array] = []
 static var reach_mask := PackedInt64Array()
+static var wide: Array[PackedInt32Array] = [] ## the same with wings: up to three cells, in any direction
+static var wide_mask := PackedInt64Array()
 
 var blocked := 0 ## one bit per cell
 var pos: Array[int] = [0, 0]
@@ -32,20 +37,38 @@ var goal := 0 ## where it will be after the strike
 var danger := 0 ## the cells it strikes, one bit each; 0 while it has not aimed
 var boss_wait := 0 ## chicken moves until it strikes
 var broken := 0 ## the blocked cells without an egg: a boss broke them
+var boss_was := 0 ## where it stood before its last strike
+var items := {} ## what lies on the board, by cell. A chicken that lands on one takes it:
+## wings are one move of up to three cells in any direction, with a shield the rival
+## cannot land on it and the boss breaks only the shield, with corn it moves again.
+var next_item := 0 ## chicken moves until another one appears
+var shield: Array[int] = [0, 0] ## how many more of the rival's turns it lasts
+var wings: Array[bool] = [false, false] ## for one move
+var saved: Array[int] = [] ## the seats whose shield broke in the last move
 
 
 static func _static_init() -> void:
 	for a in CELLS:
-		var list := PackedInt32Array()
-		var mask := 0
+		var near := PackedInt32Array()
+		var far := PackedInt32Array()
 		for b in CELLS:
 			var x := absi(a % SIZE - b % SIZE)
 			var y := absi(a / SIZE - b / SIZE)
 			if a != b and (maxi(x, y) == 1 or x * y == 0 and x + y == 3):
-				list.append(b)
-				mask |= 1 << b
-		reach.append(list)
-		reach_mask.append(mask)
+				near.append(b)
+			if a != b and maxi(x, y) <= 3 and (x * y == 0 or x == y):
+				far.append(b)
+		reach.append(near)
+		reach_mask.append(_mask(near))
+		wide.append(far)
+		wide_mask.append(_mask(far))
+
+
+static func _mask(list: PackedInt32Array) -> int:
+	var mask := 0
+	for c in list:
+		mask |= 1 << c
+	return mask
 
 
 ## The chickens face each other through the centre, out of each other's reach.
@@ -61,8 +84,8 @@ func _init(first := 0) -> void:
 			return
 
 
-## A round as the server tells it.
-static func from_server(gone: Array, at: Array[int], whose: int, in_the_way := {}) -> Duel:
+## A round as the server tells it. `lying` are its items.
+static func from_server(gone: Array, at: Array[int], whose: int, in_the_way := {}, lying := [], shields := [0, 0], winged := [false, false]) -> Duel:
 	var d := Duel.new(whose)
 	d.blocked = 0
 	for c in gone:
@@ -76,6 +99,10 @@ static func from_server(gone: Array, at: Array[int], whose: int, in_the_way := {
 		d.danger |= 1 << int(c)
 	for c in in_the_way.get("broken", []):
 		d.broken |= 1 << int(c)
+	for it in lying:
+		d.items[int(it.at)] = it.kind
+	d.shield.assign(shields)
+	d.wings.assign(winged)
 	return d
 
 
@@ -120,26 +147,31 @@ func _aims() -> Array:
 	match boss:
 		"frog":
 			for c in reach[boss_at]:
-				if _free(c):
+				if _stands(c):
 					out.append([c, 1 << c])
 		"bull":
-			for step: int in [1, -1, SIZE, -SIZE]:
+			for step: int in [1, -1, SIZE, -SIZE, SIZE + 1, SIZE - 1, 1 - SIZE, -SIZE - 1]:
 				var end := 0
 				var lane := 0
 				var mask := 0
 				var c := boss_at + step
-				while c >= 0 and c < CELLS and (absi(step) == SIZE or c / SIZE == boss_at / SIZE):
+				# A step that wraps around the edge would cross more than one column.
+				while c >= 0 and c < CELLS and absi(c % SIZE - (c - step) % SIZE) <= 1:
 					if not is_blocked(c):
 						mask |= 1 << c
-					if _free(c): # it runs on to the last tile where it can stand
+					if _stands(c): # it runs on to the last tile where it can stand
 						end = c
 						lane = mask
 					c += step
 				if end:
 					out.append([end, lane])
+			# It does not run straight back while it can go elsewhere.
+			var onward := out.filter(func(a: Array) -> bool: return a[0] != boss_was)
+			if onward:
+				out = onward
 		"mole":
 			for c in CELLS:
-				if _free(c):
+				if _stands(c):
 					var mask := 1 << c
 					for n in reach[c]:
 						if absi(n % SIZE - c % SIZE) + absi(n / SIZE - c / SIZE) == 1 and not is_blocked(n) and n != boss_at:
@@ -157,29 +189,67 @@ func _free(c: int) -> bool:
 	return not is_blocked(c) and not pos.has(c) and c != boss_at
 
 
+## Whether a boss can end a strike on c. With corn there, a chicken could land and
+## leave an egg before the boss comes.
+func _stands(c: int) -> bool:
+	return _free(c) and not items.has(c)
+
+
+## Puts a new item on the board when it is time for one, if it can out of both
+## chickens' reach.
+func drop() -> void:
+	if next_item > 0 or reason:
+		return
+	next_item = ITEM_EVERY
+	if items.size() == 2:
+		return
+	var free := range(CELLS).filter(func(c: int) -> bool: return _stands(c) and c != goal)
+	var far := free.filter(func(c: int) -> bool: return not _near(c))
+	if far:
+		free = far
+	if free:
+		items[free.pick_random()] = POWERS.filter(func(k: String) -> bool: return not items.values().has(k)).pick_random()
+
+
 ## Whether a chicken could go to c on an empty board.
 func _near(c: int) -> bool:
 	return reach[c].has(pos[0]) or reach[c].has(pos[1])
 
 
 ## Lets the boss act when it is time; the seat it catches, or -1. When it catches
-## both, whoever has just moved loses: it saw the most.
+## both, whoever has just moved loses: it saw the most. A shield breaks instead,
+## its tile stays whole, and a boss that would have landed there goes back.
 func _strike() -> int:
 	if not danger:
 		return -1
 	boss_wait -= 1
 	if boss_wait > 0:
 		return -1
-	var hit := danger
-	broken |= _wreck()
-	blocked |= _wreck()
-	boss_at = goal
+	var caught := -1
+	var end := goal
+	var wreck := _wreck()
+	for seat: int in [turn, 1 - turn]:
+		var at := pos[seat]
+		if not danger >> at & 1 or caught >= 0:
+			continue
+		if not shield[seat]:
+			caught = seat
+			continue
+		shield[seat] = 0
+		saved.append(seat)
+		if at == goal:
+			end = boss_at
+			wreck = 0
+		wreck &= ~(1 << at)
+	broken |= wreck
+	blocked |= wreck
+	for c in cells(wreck):
+		items.erase(c)
+	boss_was = boss_at
+	boss_at = end
 	goal = 0
 	danger = 0
-	for seat: int in [turn, 1 - turn]:
-		if hit >> pos[seat] & 1:
-			return seat
-	return -1
+	return caught
 
 
 ## The tiles that the strike breaks.
@@ -201,29 +271,43 @@ func is_blocked(cell: int) -> bool:
 
 
 static func is_fly(a: int, b: int) -> bool:
-	return absi(a % SIZE - b % SIZE) == 3 or absi(a / SIZE - b / SIZE) == 3
+	return absi(a % SIZE - b % SIZE) > 1 or absi(a / SIZE - b / SIZE) > 1
 
 
 func moves(seat: int) -> PackedInt32Array:
 	var out := PackedInt32Array()
-	for c in reach[pos[seat]]:
-		if not is_blocked(c) and (not boss_at or c != boss_at):
+	for c in (wide if wings[seat] else reach)[pos[seat]]:
+		if not is_blocked(c) and (not boss_at or c != boss_at) and (not shield[1 - seat] or c != pos[1 - seat]):
 			out.append(c)
 	return out
 
 
 ## Moves the chicken whose turn it is; an egg blocks the tile it leaves. The boss
-## strikes after the second chicken, and aim gives it its next strike. False if illegal.
+## strikes after the second chicken; aim gives it its next strike, and drop brings
+## new items. With corn the turn stays, unless no move is left. False if illegal.
 func play(to: int) -> bool:
 	if reason or not moves(turn).has(to):
 		return false
 	var rival := 1 - turn
+	saved.clear()
 	blocked |= 1 << pos[turn]
+	if not reach[pos[turn]].has(to):
+		wings[turn] = false
+	shield[turn] = maxi(0, shield[turn] - 1)
+	next_item = maxi(0, next_item - 1)
 	pos[turn] = to
 	if to == pos[rival]:
 		winner = turn
 		reason = "hit"
 		return true
+	var got: String = items.get(to, "")
+	items.erase(to)
+	if got == "wings":
+		wings[turn] = true
+	elif got == "shield":
+		shield[turn] = SHIELD_TURNS
+	elif got == "corn" and moves(turn):
+		return true # the boss does not count this move: the rival has yet to answer
 	var caught := _strike()
 	if caught >= 0:
 		winner = 1 - caught
@@ -248,7 +332,7 @@ func choose(level: String) -> int:
 	var best := -FAR
 	var pick: Array[int] = []
 	for to in list:
-		var v := -_search(rival, to, blocked | 1 << me, BOTS[level].depth - 1, -FAR, FAR, boss_at, goal, danger, _wreck(), boss_wait - 1)
+		var v := _try(to, me, rival, blocked | 1 << me, BOTS[level].depth, -FAR, FAR, boss_at, goal, danger, _wreck(), boss_wait, _gear(turn), _gear(1 - turn))
 		if v > best:
 			best = v
 			pick.clear()
@@ -257,32 +341,72 @@ func choose(level: String) -> int:
 	return pick.pick_random()
 
 
-## Alpha-beta; the score is for the chicken on `me`, whose turn it is. The rival has
-## just moved: at `count` 0 the boss strikes before anything else.
-static func _search(me: int, rival: int, gone: int, depth: int, lo: int, hi: int, at: int, end: int, hits: int, wreck: int, count: int) -> int:
+## What a chicken holds, as one number: 1 for wings, and 2 for each turn of the shield.
+func _gear(seat: int) -> int:
+	return int(wings[seat]) + 2 * shield[seat]
+
+
+## The score of a move to `to` for the chicken that makes it. An item it takes needs
+## no note: nobody comes back to a tile.
+func _try(to: int, me: int, rival: int, gone: int, depth: int, lo: int, hi: int, at: int, end: int, hits: int, wreck: int, count: int, mine: int, theirs: int) -> int:
+	if mine > 1:
+		mine -= 2
+	if mine & 1 and not reach_mask[me] >> to & 1:
+		mine -= 1
+	if items.has(to):
+		match items[to]:
+			"wings":
+				mine |= 1
+			"shield":
+				mine = mine & 1 | 2 * SHIELD_TURNS
+			"corn":
+				if (wide_mask if mine & 1 else reach_mask)[to] & ~(gone | 1 << at | (1 << rival if theirs > 1 else 0)):
+					return _search(to, rival, gone, depth - 1, lo, hi, at, end, hits, wreck, count, mine, theirs)
+	return -_search(rival, to, gone, depth - 1, -hi, -lo, at, end, hits, wreck, count - 1, theirs, mine)
+
+
+## Alpha-beta; the score is for the chicken on `me`, whose turn it is. At `count` 0
+## the rival has just moved, and the boss strikes before anything else.
+func _search(me: int, rival: int, gone: int, depth: int, lo: int, hi: int, at: int, end: int, hits: int, wreck: int, count: int, mine: int, theirs: int) -> int:
 	if hits and count == 0:
-		if hits >> rival & 1:
-			return 1000 + depth
-		if hits >> me & 1:
-			return -1000 - depth
-		gone |= wreck
+		var home := at
 		at = end
+		if hits >> rival & 1:
+			if theirs < 2:
+				return 1000 + depth
+			theirs &= 1
+			wreck &= ~(1 << rival)
+			if rival == end:
+				at = home
+				wreck = 0
+		if hits >> me & 1:
+			if mine < 2:
+				return -1000 - depth
+			mine &= 1
+			wreck &= ~(1 << me)
+			if me == end:
+				at = home
+				wreck = 0
+		gone |= wreck
 		hits = 0
 	var shut := gone | 1 << at # not on the board: that is a corner
-	var free := reach_mask[me] & ~shut
+	if theirs > 1:
+		shut |= 1 << rival
+	var free := (wide_mask if mine & 1 else reach_mask)[me] & ~shut
 	if free == 0:
 		return -1000 - depth
 	if free >> rival & 1:
 		return 1000 + depth
 	if depth == 0:
-		var v := _count(free) - _count(reach_mask[rival] & ~shut)
-		if count == 1 and hits >> rival & 1: # it has moved already and will be struck
+		var v := _count(free) - _count((wide_mask if theirs & 1 else reach_mask)[rival] & ~(gone | 1 << at))
+		v += 2 * ((mine & 1) + int(mine > 1) - (theirs & 1) - int(theirs > 1))
+		if count == 1 and hits >> rival & 1 and theirs < 2: # it has moved already and will be struck
 			v += 500
 		return v
 	gone |= 1 << me
-	for to in reach[me]:
+	for to in (wide if mine & 1 else reach)[me]:
 		if free >> to & 1:
-			lo = maxi(lo, -_search(rival, to, gone, depth - 1, -hi, -lo, at, end, hits, wreck, count - 1))
+			lo = maxi(lo, _try(to, me, rival, gone, depth, lo, hi, at, end, hits, wreck, count, mine, theirs))
 			if lo >= hi:
 				break
 	return lo

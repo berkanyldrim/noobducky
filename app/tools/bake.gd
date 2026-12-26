@@ -27,6 +27,7 @@ func _init() -> void:
 	bake_board()
 	bake_egg()
 	bake_splat()
+	bake_items()
 	bake_garden()
 	bake_shafts()
 	bake_frog()
@@ -879,6 +880,62 @@ func bake_splat() -> void:
 
 
 # ---- the garden ----
+
+## What a chicken can pick up. Each hangs in the air over a tile, about .5 high.
+func bake_items() -> void:
+	var gold := soft(textured(mat("ffb81f", .38), Vector2.ONE, "barbs_n", .8), "7a4a00", .5)
+	gold.vertex_color_use_as_albedo = true
+	gold.cull_mode = BaseMaterial3D.CULL_DISABLED
+	gold.emission_enabled = true
+	gold.emission = Color("ff9a00")
+	gold.emission_energy_multiplier = .28
+	var root := group(null, "wings")
+	for s: int in [-1, 1]:
+		var wing := group(root, "wing%d" % (0 if s < 0 else 1), Vector3(s * .035, .02, 0))
+		var feathers := []
+		for row in 3: # long ones first, short ones over their roots
+			for i in 7 - row:
+				var k := i / (6.0 - row)
+				var way := Vector3(s * lerpf(1.0, .35, k), lerpf(.75, -1.0, k), 0).normalized()
+				feathers.append([Vector3(s * (.02 + .1 * (1 - k)), .07 - .1 * k, .012 * row), way, Vector3(0, 0, 1), lerpf(.4, .2, k) * (1 - .27 * row), .1, -.12, 1.0 - .08 * (i % 2)])
+		add(wing, coat(feathers, .5), gold)
+	save_scene(root, "models/wings")
+
+	root = group(null, "shield")
+	var plate := func(grow: float, deep: float) -> Callable:
+		return func(p: Vector3) -> float:
+			var side := Vector2(absf(p.x) + .2, p.y - .09).length() - .42 - grow
+			return -smin(-maxf(side, p.y - .2 - grow), -(absf(p.z) - deep + p.x * p.x * .5), .03)
+	var rim := mat("ffc02e", .3)
+	rim.metallic = .5
+	add(root, blob(plate.call(.03, .035), 72), rim)
+	add(root, blob(plate.call(-.012, .055), 72), textured(mat("2f7fe0", .5), Vector2(1.5, 1.5), "wood_n", .8))
+	add(root, egg_mesh(), soft(mat("fff3dd", .35), "4a3626", .2), Vector3(0, .02, .045), Vector3(.62, .62, .25))
+	add(root, egg_mesh(), soft(mat("fff3dd", .35), "4a3626", .2), Vector3(0, .02, -.045), Vector3(.62, .62, .25))
+	save_scene(root, "models/shield")
+
+	root = group(null, "corn")
+	var grains := []
+	for i in 13:
+		var y := -.2 + i * .036
+		var r := .108 * sqrt(1 - pow(maxf(0, y + .04) / .31, 2))
+		for n in 11:
+			var a := TAU * (n + .5 * (i % 2)) / 11
+			grains.append(place(Vector3(cos(a) * r, y, sin(a) * r), Vector3(0, -a, 0), Vector3(.026, .021, .033)))
+	var yellow := soft(mat("ffc928", .35), "8a5a00", .3)
+	add(root, ball, yellow, Vector3(0, -.01, 0), Vector3(.1, .25, .1))
+	add(root, merge(sphere(1, 8, 5), grains), yellow)
+	var husk := []
+	for i in 7:
+		var a := TAU * i / 7
+		var out := Vector3(cos(a), .25, sin(a)).normalized()
+		husk.append([Vector3(cos(a) * .05, -.27, sin(a) * .05), Vector3(cos(a) * .35, 1, sin(a) * .35), out, .5 if i % 2 else .4, .24, -.3, 1.0 - .12 * (i % 2)])
+	var leaf := foliage(soft(mat("5fae2e", .6), "2c5a10", .2))
+	leaf.vertex_color_use_as_albedo = true
+	add(root, coat(husk, .5), leaf)
+	add(root, cylinder(.03, .022, .09, 8), mat("8fae4e", .7), Vector3(0, -.3, 0))
+	save_scene(root, "models/corn")
+
 
 const AREA := Rect2(-11, -14, 22, 22) ## the part of the lawn that ground.res covers
 

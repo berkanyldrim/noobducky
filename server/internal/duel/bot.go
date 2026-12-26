@@ -56,14 +56,14 @@ func value(s State, me, depth, lo, hi int) int {
 	}
 	if depth == 0 {
 		v := len(s.Moves(me)) - len(s.Moves(1-me))
-		if waits := 1 - s.Turn; s.Boss.Wait == 1 && s.Boss.Danger>>s.Pos[waits]&1 == 1 { // it has moved already and will be struck
+		if waits := 1 - s.Turn; s.Boss.Wait == 1 && s.Boss.Danger>>s.Pos[waits]&1 == 1 && s.Shield[waits] == 0 { // it has moved already and will be struck
 			if waits == me {
 				v -= 500
 			} else {
 				v += 500
 			}
 		}
-		return v
+		return v + 2*(s.gear(me)-s.gear(1-me))
 	}
 	for _, to := range s.Moves(s.Turn) {
 		next := s
@@ -82,4 +82,12 @@ func value(s State, me, depth, lo, hi int) int {
 		return lo
 	}
 	return hi
+}
+
+// gear counts the powers that a chicken holds.
+func (s *State) gear(seat int) (n int) {
+	if s.Wings[seat] {
+		n++
+	}
+	return n + min(1, s.Shield[seat])
 }

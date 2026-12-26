@@ -33,3 +33,6 @@
 - App: sound. Chickens, bosses, eggs, blows, buttons and the countdown are heard, with jingles for a round and a match. It is turned off in the new Ayarlar tab of the profile, or in a match.
 - App: a fuller farm and chicken. The chicken is covered in real feathers, with a tail that lags behind, wings that open, a new comb, claws and warmer eyes. Wood, straw, grass, bark and shingles come from photographed surfaces, and a new coop, straw bales, barrels, baskets and thicker trees stand around the board (free CC0 pieces from Poly Haven). Richer light with soft shadows where things touch.
 - App: new movements. The chicken walks one tile in steps with a nodding head, beats its open wings to fly and brakes before it lands, pecks and looks about while it waits, and loses feathers when it takes off or is hit.
+- The bull charges diagonally too and does not run straight back, so it crosses the whole board instead of keeping to its edge.
+- Items appear on the board, except in ranked matches: golden wings (one move of up to three cells in any direction), a shield (the rival cannot land on it for three turns, and a boss breaks only the shield) and corn (one more move). In a match `items`, `shield` and `wings` tell about them; the bots use them.
+- App: no more chimes, tunes or button sounds. Only what animals and things make is heard.
