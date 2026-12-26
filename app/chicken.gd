@@ -4,6 +4,7 @@ extends Node3D
 ## A new item is a scene at res://cosmetics/<slot>/<id>.scn plus its line in the
 ## catalog; docs/DESIGN.md lists what a chicken model must contain.
 
+const DOME := 1.3 ## across the raised shield
 const REST := .06 ## height on a leaf
 
 static var _catalog := {}
@@ -12,9 +13,15 @@ var facing := 0.0 ## the yaw it turns towards
 var _anim: AnimationPlayer
 var _stars: Node3D
 var _splash: PackedScene
+var _tone := Color.WHITE ## of its feathers
 var _path: Tween
 var _hat: Node3D ## null without one
 var _comb: Node3D
+var _wings: Node3D ## golden ones, while it holds them
+var _shield: Node3D ## at its side, until it is needed
+var _dome: MeshInstance3D ## around it, while the shield is raised
+var _glow: ShaderMaterial ## of the dome
+var _change: Tween ## the dome opens or closes
 var _egg: Node3D ## the one that broke on its head
 
 
@@ -59,8 +66,34 @@ func wear(loadout: Dictionary) -> void:
 	_stars.position.y = .75
 	add_child(_stars)
 	_splash = load(scene_path("splash", on.splash))
+	_wings = load("res://models/wings.scn").instantiate()
+	_wings.position = Vector3(0, .5, -.26)
+	_wings.scale = Vector3.ONE * 1.8
+	add_child(_wings)
+	_shield = load("res://models/shield.scn").instantiate()
+	_shield.position = Vector3(.4, .42, .22)
+	_shield.rotation = Vector3(0, .45, -.1)
+	add_child(_shield)
+	_dome = MeshInstance3D.new()
+	_dome.mesh = SphereMesh.new()
+	_dome.scale = Vector3.ONE * DOME
+	_dome.position.y = .42
+	_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glow = ShaderMaterial.new()
+	_glow.shader = preload("res://addons/nojoule-energy-shield/shield_web_front.gdshader")
+	_glow.set_shader_parameter("_noise_texture", preload("res://addons/nojoule-energy-shield/shield_noise.tres"))
+	_glow.set_shader_parameter("_object_scale", DOME)
+	_glow.set_shader_parameter("_color_shield", Color("2f9dff"))
+	_glow.set_shader_parameter("_intensity_shield", 1.5)
+	_glow.set_shader_parameter("_color_brightness_shield", 6.0)
+	_glow.set_shader_parameter("_relative_origin_impact", true)
+	_glow.set_shader_parameter("_origin_impact", PackedVector3Array([Vector3(0, .45, .2), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]))
+	_dome.material_override = _glow
+	add_child(_dome)
+	hold(false, 0)
 	for item in catalog().items:
 		if item.slot == "color" and item.id == on.color:
+			_tone = Color(item.body)
 			_paint(model, {"body": Color(item.body), "wing": Color(item.wing)})
 	stand(position - Vector3.UP * REST) # stays where it is
 
@@ -76,7 +109,45 @@ func _paint(model: Node, colors: Dictionary) -> void:
 				m.set_surface_override_material(i, mat)
 
 
+## Shows the powers it has: wings, and a shield (as in Duel: 0, HELD or RAISED).
+func hold(wings: bool, shield: int) -> void:
+	_wings.visible = wings
+	_shield.visible = shield == Duel.HELD
+	if (shield == Duel.RAISED) == _dome.visible:
+		return
+	if _change:
+		_change.kill()
+	_glow.set_shader_parameter("_time_impact", PackedFloat32Array([0, 0, 0, 0, 0]))
+	_dome.visible = shield == Duel.RAISED
+	if _dome.visible:
+		Sound.play("shield")
+		_grow(false, .5)
+
+
+## The raised shield is used up and closes.
+func lower() -> void:
+	if _dome.visible:
+		_grow(true, .35)
+		_change.tween_callback(_dome.hide)
+
+
+func _grow(closing: bool, time: float) -> void:
+	if _change:
+		_change.kill()
+	_glow.set_shader_parameter("_collapse", closing)
+	_change = create_tween()
+	_change.tween_method(func(k: float) -> void: _glow.set_shader_parameter("_time_generate", k), 0.0, 1.0, time)
+
+
+## Something hits the raised shield: waves run over it.
+func block() -> void:
+	Sound.play("shield")
+	create_tween().tween_method(func(k: float) -> void: _glow.set_shader_parameter("_time_impact", PackedFloat32Array([k, 0, 0, 0, 0])), .01, .99, .9)
+
+
 func _process(dt: float) -> void:
+	for i in 2 if _wings and _wings.visible else 0:
+		_wings.get_child(i).rotation.y = (1 - 2 * i) * (.35 + .35 * sin(Time.get_ticks_msec() * .012))
 	rotation.y = lerp_angle(rotation.y, facing, minf(1, dt * 11))
 
 
@@ -86,6 +157,7 @@ func stand(at: Vector3) -> void:
 		_path.kill()
 	position = at + Vector3.UP * REST
 	_stars.hide()
+	hold(false, 0)
 	_clean()
 	_anim.stop() # no blending: it may have been upside down
 	calm()
@@ -159,3 +231,11 @@ func _clean() -> void:
 
 func new_splash() -> CPUParticles3D:
 	return _splash.instantiate()
+
+
+## Feathers that come loose and drift down.
+func new_plumes(amount := 7) -> CPUParticles3D:
+	var p: CPUParticles3D = preload("res://models/plumes.scn").instantiate()
+	p.amount = amount
+	p.color = _tone
+	return p

@@ -43,7 +43,7 @@ func put(cell: int, look: int, way := Vector3.BACK, wait := 0.0, small := false)
 		_paint.set_shader_parameter("icon", load("res://icons/%s.svg" % l[1]))
 	_paint.set_shader_parameter("turn", PI + yaw if look == WALK else 0.0)
 	_paint.render_priority = 0 if look >= LANE else 1
-	rotation.y = yaw if look == LANE else 0.0
+	_paint.set_shader_parameter("way", Vector2(way.x, way.z).normalized())
 	_cell = cell
 	_lift = HEIGHT if look >= LANE else HEIGHT + .012
 	position = Board.at(cell) + Vector3.UP * _lift

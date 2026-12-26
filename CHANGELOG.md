@@ -31,3 +31,11 @@
 - App: in matches with the bot, the point goes to the winner when the boss catches the chicken that has just moved. It went to the loser.
 - App: the round marks are gone. Lights that fill a tile show where to go: a footprint to walk, a wing to fly, red with a badge to hit, and purple frames with running arrows where a boss strikes. A landing lights up the edges of the tiles around it.
 - App: sound. Chickens, bosses, eggs, blows, buttons and the countdown are heard, with jingles for a round and a match. It is turned off in the new Ayarlar tab of the profile, or in a match.
+- App: a fuller farm and chicken. The chicken is covered in real feathers, with a tail that lags behind, wings that open, a new comb, claws and warmer eyes. Wood, straw, grass, bark and shingles come from photographed surfaces, and a new coop, straw bales, barrels, baskets and thicker trees stand around the board (free CC0 pieces from Poly Haven). Richer light with soft shadows where things touch.
+- App: new movements. The chicken walks one tile in steps with a nodding head, beats its open wings to fly and brakes before it lands, pecks and looks about while it waits, and loses feathers when it takes off or is hit.
+- The bull charges diagonally too and does not run straight back, so it crosses the whole board instead of keeping to its edge.
+- Items appear on the board, except in ranked matches: golden wings (one move of up to three cells in any direction), a shield (it opens by itself at the first danger, and until the chicken's next move neither the rival nor a boss can harm it) and corn (one more move). In a match `items`, `shield` and `wings` tell about them; the bots use them.
+- App: no more chimes, tunes or button sounds. Only what animals and things make is heard.
+- Whoever stands on a tile that a boss passes over loses the round: the frog king's long jump now counts the tiles under it, and the bull its whole line.
+- Four straw bales stand somewhere else in every match, the same for both players; the corners are ordinary tiles. A match has a new field `bales`, and a boss that is not on the board has `at` -1.
+- App: a knight's shield from KayKit (CC0) and an energy dome by nojoule (MIT) replace the wooden shield and its bubble.

@@ -7,6 +7,7 @@ uniform vec3 color : source_color;
 uniform sampler2D icon : source_color, filter_linear_mipmap, repeat_disable;
 uniform int kind = 0; // 0 a move, 1 arrows, 2 closing in
 uniform float turn = 0.0; // of the icon
+uniform vec2 way = vec2(0.0, 1.0); // where the arrows run, a unit long
 uniform float beat = 1.0; // how fast it breathes
 
 float box(vec2 p, float half_size, float corner) {
@@ -39,10 +40,12 @@ void fragment() {
 		float frame = line(box(p, 0.85, 0.12), 0.06);
 		fill = max(frame, inside * (0.3 + 0.12 * wave));
 		if (kind == 1) {
-			float lane = smoothstep(0.44, 0.40, abs(p.x));
+			// On a diagonal the lane reaches into the corners; the frame stays square.
+			vec2 q = vec2(p.x * way.y - p.y * way.x, dot(p, way));
+			float lane = smoothstep(0.44, 0.40, abs(q.x)) * inside;
 			fill = max(fill, lane * 0.62);
-			float along = fract(p.y + abs(p.x) * 0.8 - TIME * 0.9) - 0.5;
-			white = lane * smoothstep(0.34, 0.30, abs(p.x)) * smoothstep(0.13, 0.09, abs(along));
+			float along = fract(q.y + abs(q.x) * 0.8 - TIME * 0.9) - 0.5;
+			white = lane * smoothstep(0.34, 0.30, abs(q.x)) * smoothstep(0.13, 0.09, abs(along));
 		} else {
 			float k = fract(TIME * 0.8);
 			white = line(box(p, mix(0.78, 0.2, k), 0.1), 0.035) * smoothstep(0.0, 0.25, k);

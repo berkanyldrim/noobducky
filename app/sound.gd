@@ -19,19 +19,6 @@ func _ready() -> void:
 	_effects.stream = many
 	add_child(_effects)
 	_effects.play()
-	# Every button there is, and every one that a screen adds later.
-	get_tree().node_added.connect(_listen)
-	for b in get_tree().root.find_children("*", "BaseButton", true, false):
-		_listen(b)
-
-
-func _listen(node: Node) -> void:
-	if node is BaseButton and not node.pressed.is_connected(_tap):
-		node.pressed.connect(_tap)
-
-
-func _tap() -> void:
-	play("tap")
 
 
 ## vary: how much the pitch may differ, so that steps do not all sound the same.
